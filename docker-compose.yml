@@ -1,0 +1,56 @@
+# Foldwell: one command to run it.
+#   cp .env.example .env      (then set FOLDWELL_DB_PASSWORD and the platform admin)
+#   docker compose up -d --build
+# Then open http://localhost:8080
+name: foldwell
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: foldwell
+      POSTGRES_USER: foldwell
+      POSTGRES_PASSWORD: ${FOLDWELL_DB_PASSWORD:?Set FOLDWELL_DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foldwell -d foldwell"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build: .
+    image: foldwell:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      FOLDWELL_DATABASE_URL: postgresql+psycopg://foldwell:${FOLDWELL_DB_PASSWORD}@db:5432/foldwell
+    ports:
+      - "${FOLDWELL_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  # Sends customer texts and emails, reminders for orders left waiting, and repeating pickups.
+  worker:
+    image: foldwell:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      FOLDWELL_DATABASE_URL: postgresql+psycopg://foldwell:${FOLDWELL_DB_PASSWORD}@db:5432/foldwell
+    command: ["worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  db-data:

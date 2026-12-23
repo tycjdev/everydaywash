@@ -1,0 +1,284 @@
+// The shop app: sign-in, the shell (sidebar, top bar with scan box and branch picker) and a hash router.
+import { ICONS, alertBox, busy, clear, field, h, modal, select, svg, toast } from '../lib/dom.js';
+import { ROLE_LABEL, SLUG, api, app, can, chooseBranch, go, myBranches, setSession } from './state.js';
+import * as dashboard from './dashboard.js';
+import * as board from './board.js';
+import * as orders from './orders.js';
+import * as customers from './customers.js';
+import * as catalog from './catalog.js';
+import * as shop from './shop.js';
+import * as delivery from './delivery.js';
+import * as floor from './floor.js';
+import * as money from './money.js';
+import * as reports from './reports.js';
+import * as messages from './messages.js';
+
+const root = document.getElementById('root');
+
+const ROUTES = [
+  ['', dashboard.show],
+  ['board', board.show],
+  ['orders', orders.list],
+  ['orders/new', orders.form],
+  ['orders/:id', orders.detail],
+  ['orders/:id/edit', orders.form],
+  ['customers', customers.list],
+  ['customers/:id', customers.detail],
+  ['services', catalog.services],
+  ['price-lists', catalog.priceLists],
+  ['branches', shop.branches],
+  ['branches/:id', shop.branchForm],
+  ['people', shop.people],
+  ['settings', shop.settings],
+  ['audit', shop.audit],
+  ['account', shop.account],
+  ['pickups', delivery.board],
+  ['repeating', delivery.repeating],
+  ['my-route', delivery.myRoute],
+  ['machines', floor.machines],
+  ['supplies', floor.supplies],
+  ['partners', floor.partners],
+  ['hours', floor.hours],
+  ['invoices', money.invoices],
+  ['invoices/:id', money.invoice],
+  ['cash-up', money.cashUp],
+  ['promos', money.promos],
+  ['packages', money.packages],
+  ['reports', reports.reports],
+  ['messages', messages.settings],
+  ['messages/outbox', messages.outbox],
+  ['campaigns', messages.campaigns],
+  ['reviews', messages.reviews],
+];
+
+const NAV = [
+  { group: null, items: [['', 'Dashboard', 'dash', 'orders.view'], ['board', 'Status board', 'board', 'orders.view'],
+    ['orders', 'Orders', 'list', 'orders.view'], ['customers', 'Customers', 'users', 'customers.view'],
+    ['pickups', 'Pickups & deliveries', 'truck', 'deliveries.manage'], ['my-route', 'My route', 'truck', 'deliveries.drive']] },
+  { group: 'Floor', items: [['machines', 'Machines', 'board', 'machines.use'], ['supplies', 'Supplies', 'bag', 'supplies.manage'],
+    ['partners', 'Partners', 'store', 'catalog.edit']] },
+  { group: 'Money', items: [['cash-up', 'Cash-up', 'coin', 'payments.take'], ['invoices', 'Invoices', 'list', 'reports.view'],
+    ['reports', 'Reports', 'dash', 'reports.view']] },
+  { group: 'Prices', items: [['services', 'Services & prices', 'tag'], ['price-lists', 'Price lists', 'tag', 'catalog.edit'],
+    ['promos', 'Promo codes', 'tag', 'catalog.edit'], ['packages', 'Packages', 'tag', 'catalog.edit']] },
+  { group: 'Customers', items: [['messages', 'Messages', 'mail', 'messages.manage'], ['campaigns', 'Campaigns', 'mail', 'messages.manage'],
+    ['reviews', 'Reviews', 'check', 'orders.view']] },
+  { group: 'Shop', items: [['branches', 'Branches', 'store'], ['people', 'People', 'user', 'people.manage'], ['hours', 'Staff hours', 'clock', 'people.manage'],
+    ['settings', 'Settings', 'gear', 'settings.edit'], ['audit', 'Audit log', 'audit', 'audit.view']] },
+];
+
+function match(path) {
+  const parts = path.split('/').filter(Boolean);
+  for (const [pattern, fn] of ROUTES) {
+    const pp = pattern.split('/').filter(Boolean);
+    if (pp.length !== parts.length) continue;
+    const params = {};
+    if (pp.every((p, i) => (p.startsWith(':') ? (params[p.slice(1)] = decodeURIComponent(parts[i]), true) : p === parts[i]))) return [fn, params];
+  }
+  return [null, {}];
+}
+
+function currentPath() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [path, qs] = raw.split('?');
+  return { path, query: Object.fromEntries(new URLSearchParams(qs || '')) };
+}
+
+let shell = null;
+
+function brand(small) {
+  return h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', small)));
+}
+
+function buildShell() {
+  const nav = h('nav', { class: 'nav', 'aria-label': 'Main' });
+  for (const g of NAV) {
+    const items = g.items.filter(([, , , perm]) => !perm || can(perm));
+    if (!items.length) continue;
+    if (g.group) nav.append(h('div', { class: 'group' }, g.group));
+    for (const [path, label, icon] of items) nav.append(h('a', { href: '#/' + path, 'data-path': path }, svg(ICONS[icon]), label));
+  }
+  const scanInput = h('input', { type: 'search', placeholder: 'Scan a tag, or type a ticket, name or phone…', 'aria-label': 'Find an order' });
+  scanInput.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter' || !scanInput.value.trim()) return;
+    const code = scanInput.value.trim();
+    try {
+      const r = await api.get('/scan', { code });
+      scanInput.value = '';
+      go(`orders/${r.id}`);
+    } catch {
+      scanInput.value = '';
+      go(`orders?q=${encodeURIComponent(code)}`);
+    }
+  });
+  const mine = myBranches();
+  const branchSel = mine.length > 1 ? select([{ value: '', label: can('orders.view') && !app.user.branch_ids.length ? 'All branches' : 'All my branches' },
+    ...mine.map((b) => ({ value: b.id, label: b.name }))], app.branchId || '', { 'aria-label': 'Branch', class: 'branch-pick' }) : null;
+  branchSel?.addEventListener('change', () => { chooseBranch(Number(branchSel.value) || null); route(); });
+  const content = h('main', { class: 'content', id: 'content', tabindex: '-1' });
+  const u = app.user;
+  shell = h('div', { class: 'app' },
+    h('aside', { class: 'side' }, brand(`/s/${SLUG}/`), nav,
+      h('div', { class: 'me' }, h('b', u.name), ROLE_LABEL[u.role], ' · ', h('a', { href: '#/account' }, 'My account'), ' · ',
+        h('a', { href: '#', onclick: (e) => { e.preventDefault(); signOut(); } }, 'Sign out'))),
+    h('div', { class: 'main' },
+      h('header', { class: 'top' }, h('div', { class: 'scan' }, svg(ICONS.scan), scanInput), h('div', { class: 'grow' }), branchSel,
+        clockButton(), h('button', { class: 'small ghost', title: 'Hand this counter to a colleague with their PIN', onclick: switchUser }, svg(ICONS.users), 'Switch'),
+        can('orders.create') ? h('a', { class: 'btn primary small', href: '#/orders/new' }, svg(ICONS.plus), 'New order') : null),
+      app.shop.status !== 'active' ? alertBox('bad', 'This shop’s account is suspended. Contact the platform team.') : null,
+      billingBanner(),
+      content));
+  clear(root, shell);
+}
+
+function authPage(title, ...kids) {
+  clear(root, h('div', { class: 'auth' }, h('div', { class: 'box' },
+    h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', { style: { color: 'var(--ink-3)' } }, title))), ...kids)));
+}
+
+function forgotPage() {
+  const email = h('input', { type: 'email', autocomplete: 'username', required: true });
+  const err = alertBox('bad'); err.hidden = true;
+  const btn = h('button', { class: 'primary', type: 'submit', style: { width: '100%' } }, 'Email me a link');
+  const form = h('form', { class: 'stack' }, h('p', { style: { margin: 0 } }, 'We’ll email you a link to choose a new password.'), err, field('Your email', email), btn);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(btn, async () => { const r = await api.post('/auth/forgot', { email: email.value }); clear(form, alertBox('ok', r.message)); }, err);
+  });
+  authPage('Forgot password', form, h('p', { class: 'small' }, h('a', { href: '#/' }, '← Back to sign-in')));
+}
+
+function resetPage(token) {
+  const pw = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 10 });
+  const err = alertBox('bad'); err.hidden = true;
+  const btn = h('button', { class: 'primary', type: 'submit', style: { width: '100%' } }, 'Save new password');
+  const form = h('form', { class: 'stack' }, err, field('New password', pw, 'at least 10 characters'), btn);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(btn, async () => {
+      await api.post('/auth/reset', { token, password: pw.value });
+      location.hash = '#/';
+      signIn();
+      toast('Password changed. Sign in with the new one.');
+    }, err);
+  });
+  authPage('Choose a new password', form);
+}
+
+async function route() {
+  const { path: p0 } = currentPath();
+  if (p0 === 'forgot' && !app.user) return forgotPage();
+  if (p0.startsWith('reset/')) return resetPage(p0.slice(6));
+  if (!app.user) { if (app.shop && !root.querySelector('form input[type=password][autocomplete=current-password]')) signIn(); return; }
+  if (app.user.must_change_password) return shop.forcePassword(root, start);
+  if (!shell || !document.body.contains(shell)) buildShell();
+  const { path, query } = currentPath();
+  const [fn, params] = match(path);
+  for (const a of shell.querySelectorAll('.nav a')) {
+    const p = a.dataset.path;
+    a.classList.toggle('active', p === path || (p && path.startsWith(p + '/')));
+  }
+  // A fresh element per page: if an older page finishes loading late, it fills a detached element.
+  const content = h('main', { class: 'content', id: 'content', tabindex: '-1' }, h('div', { class: 'loading' }, 'Loading…'));
+  shell.querySelector('#content').replaceWith(content);
+  window.scrollTo(0, 0);
+  if (!fn) { clear(content, h('div', { class: 'empty' }, "That page doesn't exist. ", h('a', { href: '#/' }, 'Go to the dashboard'))); return; }
+  try {
+    await fn(params, content, query);
+  } catch (e) {
+    clear(content, alertBox('bad', e.message));
+  }
+}
+
+function billingBanner() {
+  const b = app.billing;
+  if (!b || !can('settings.edit')) return null;
+  if (b.state === 'trial' && b.days_left <= 7) return alertBox('warn', `Your free trial of the ${b.plan.name} plan ends in ${b.days_left} days. `, h('a', { href: '#/settings' }, 'See your plan'));
+  if (b.state === 'overdue') return alertBox('warn', `Your ${b.plan.name} plan is due for payment. The platform team will be in touch, or `, h('a', { href: '#/settings' }, 'see your plan'), '.');
+  return null;
+}
+
+function clockButton() {
+  const btn = h('button', { class: 'small ghost clock-btn' }, svg(ICONS.clock), '…');
+  let on = false;
+  const draw = (s) => { on = s.clocked_in; btn.lastChild.textContent = on ? `On the clock since ${app.f.time(s.since)}` : 'Clock in'; btn.classList.toggle('on', on); };
+  api.get('/time/me').then(draw).catch(() => { btn.hidden = true; });
+  btn.addEventListener('click', async () => {
+    try { draw(on ? await api.post('/time/clock-out') : await api.post('/time/clock-in', { branch_id: app.branchId })); toast(on ? 'Clocked in.' : 'Clocked out.'); } catch (e) { toast(e.message, true); }
+  });
+  return btn;
+}
+
+async function switchUser() {
+  const people = (await api.get('/switch-users')).filter((u) => u.id !== app.user.id);
+  if (!people.length) { toast('Nobody else has a PIN yet. Each person sets one under My account.', true); return; }
+  const who = select(people.map((u) => ({ value: u.id, label: `${u.name} (${ROLE_LABEL[u.role]})` })), people[0].id);
+  const pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 8, required: true });
+  const err = alertBox('bad'); err.hidden = true;
+  let m;
+  const ok = h('button', { class: 'primary' }, 'Switch');
+  ok.addEventListener('click', () => busy(ok, async () => {
+    const s = await api.post('/auth/pin', { user_id: Number(who.value), pin: pin.value });
+    m.close(); begin(s); toast(`Signed in as ${s.user.name}.`);
+  }, err));
+  m = modal('Switch to a colleague', h('form', { class: 'stack', onsubmit: (e) => { e.preventDefault(); ok.click(); } }, err, field('Who', who), field('Their PIN', pin)),
+    { actions: [h('button', { onclick: () => m.close() }, 'Cancel'), ok] });
+}
+
+async function signOut() {
+  try { await api.post('/auth/logout'); } catch { /* signed out anyway */ }
+  setSession({ shop: app.shop, user: null });
+  shell = null;
+  location.hash = '#/';
+  signIn();
+}
+
+function signIn(message) {
+  const email = h('input', { type: 'email', autocomplete: 'username', required: true });
+  const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+  const err = alertBox('bad');
+  err.hidden = !message;
+  if (message) err.textContent = message;
+  const btn = h('button', { class: 'primary', type: 'submit', style: { width: '100%' } }, 'Sign in');
+  const form = h('form', { class: 'stack' }, err, field('Email', email), field('Password', pw), btn);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(btn, async () => begin(await api.post('/auth/login', { email: email.value, password: pw.value })), err);
+  });
+  const demo = DEMO[SLUG];
+  const demoBox = demo ? h('div', { class: 'demo' }, 'Demo accounts: ', Object.entries(demo).map(([role, addr]) =>
+    h('button', { type: 'button', class: 'small', onclick: () => { email.value = addr; pw.value = 'Demo-laundry-1'; } }, ROLE_LABEL[role]))) : null;
+  clear(root, h('div', { class: 'auth' }, h('div', { class: 'box' },
+    h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', { style: { color: 'var(--ink-3)' } }, 'Staff sign-in'))),
+    form, demoBox, h('p', { class: 'muted small', style: { marginTop: '16px', marginBottom: 0 } },
+      h('a', { href: '#/forgot' }, 'Forgot your password?'), ' · ', h('a', { href: '/' }, 'Foldwell home')))));
+  email.focus();
+}
+
+const DEMO = {
+  'bubble-lane': { owner: 'owner@bubblelane.demo', manager: 'manager@bubblelane.demo', staff: 'counter@bubblelane.demo', driver: 'driver@bubblelane.demo' },
+  'rinse-repeat': { owner: 'owner@rinserepeat.demo', manager: 'manager@rinserepeat.demo', staff: 'counter@rinserepeat.demo', driver: 'driver@rinserepeat.demo' },
+};
+
+function begin(s) {
+  setSession(s);
+  app.billing = s.billing || null;
+  const p = currentPath().path;
+  if (s.user) { shell = null; route(); } else if (p === 'forgot' || p.startsWith('reset/')) route(); else signIn();
+}
+
+async function start() {
+  try {
+    begin(await api.get('/session'));
+  } catch (e) {
+    clear(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, alertBox('bad', e.message),
+      h('div', { class: 'spacer' }), h('a', { class: 'btn', href: '/' }, 'Foldwell home'))));
+  }
+}
+
+app.onSignedOut = () => { if (app.user) { setSession({ shop: app.shop, user: null }); shell = null; signIn('Your session ended. Please sign in again.'); } };
+window.addEventListener('hashchange', route);
+export const restart = start;
+window.addEventListener('fw:shell', () => { shell = null; route(); });
+start();
+window.addEventListener('error', (e) => toast(e.message, true));
