@@ -77,8 +77,8 @@ export async function board(_p, el, query) {
     h('a', { class: 'btn', href: '#/repeating' }, 'Repeating pickups'),
     h('button', { onclick: newRoute }, 'New route'),
     h('button', { class: 'primary', onclick: () => pickupForm(day.value).then((ok) => ok && load()) }, 'New pickup')),
-  h('div', { class: 'row', style: { marginBottom: '12px' } }, h('button', { class: 'small', onclick: () => { day.value = shift(day.value, -1); load(); } }, '‹'), day,
-    h('button', { class: 'small', onclick: () => { day.value = shift(day.value, 1); load(); } }, '›'),
+  h('div', { class: 'row daybar' }, h('button', { class: 'small', 'aria-label': 'Day before', onclick: () => { day.value = shift(day.value, -1); load(); } }, '‹'), day,
+    h('button', { class: 'small', 'aria-label': 'Day after', onclick: () => { day.value = shift(day.value, 1); load(); } }, '›'),
     h('button', { class: 'small ghost', onclick: () => { day.value = todayKey(); load(); } }, 'Today')), body);
   await load();
 }
@@ -92,9 +92,9 @@ async function drawMap(el, route, stops) {
   if (!pts.length) return;
   const map = baseMap(el, cfg, { center: [pts[0].lat, pts[0].lng], zoom: 13, scrollWheelZoom: false });
   const ll = pts.map((p) => [p.lat, p.lng]);
-  pts.forEach((p, i) => L.marker([p.lat, p.lng], { icon: pinIcon(p.kind === 'pickup' ? '#0e7490' : '#c2410c', { label: String(p.sequence || i + 1) }) })
+  pts.forEach((p, i) => L.marker([p.lat, p.lng], { icon: pinIcon(p.kind === 'pickup' ? '#7d2450' : '#c2410c', { label: String(p.sequence || i + 1) }) })
     .addTo(map).bindPopup(`${p.customer.name}<br>${win(p)}`));
-  if (ll.length > 1) { L.polyline(ll, { color: '#0e7490', weight: 3, opacity: 0.6 }).addTo(map); map.fitBounds(ll, { padding: [24, 24] }); }
+  if (ll.length > 1) { L.polyline(ll, { color: '#7d2450', weight: 3, opacity: 0.6 }).addTo(map); map.fitBounds(ll, { padding: [24, 24] }); }
 }
 
 export async function pickupForm(dayValue, preset = {}) {

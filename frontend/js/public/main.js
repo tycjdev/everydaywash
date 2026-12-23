@@ -1,7 +1,7 @@
 // The public site: map of laundromats (/), shop pages (/l/shop/branch), tracking (/t/token, /track),
 // shop sign-up (/signup) and the platform admin console (/admin). Plain history routing.
 import { makeApi } from '../lib/api.js';
-import { ICONS, alertBox, busy, clear, field, h, modal, svg } from '../lib/dom.js';
+import { ICONS, alertBox, busy, clear, field, h, modal, svg, watchTables } from '../lib/dom.js';
 import * as explore from './explore.js';
 import * as shop from './shop.js';
 import * as track from './track.js';
@@ -12,6 +12,7 @@ import * as extra from './extra.js';
 export const api = makeApi('/api/public');
 export const site = { config: null, countries: null, token: 0 };
 const root = document.getElementById('root');
+watchTables(root);
 
 const ROUTES = [
   [/^\/$/, explore.show, 'map'],
@@ -89,6 +90,7 @@ export function notFound(msg) {
 async function route() {
   const path = location.pathname;
   site.token += 1;
+  document.documentElement.style.removeProperty('--accent'); // a shop's page sets its own colour
   for (const [re, fn, active] of ROUTES) {
     const m = path.match(re);
     if (m) {

@@ -120,7 +120,7 @@ class SettingsIn(BaseModel):
     contact_phone: str | None = None
     website: str | None = None
     show_prices_public: bool = True
-    brand_color: str = "#0e7490"
+    brand_color: str = "#7d2450"
     loyalty_enabled: bool | None = None
     loyalty_spend_per_point: Decimal | None = None
     loyalty_point_value: Decimal | None = None

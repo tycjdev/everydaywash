@@ -19,7 +19,7 @@ export async function show() {
   const results = h('div', { class: 'results', role: 'list' });
   const count = h('div', { class: 'count' });
   const mapEl = h('div', { id: 'map' });
-  const q = h('input', { type: 'search', value: state.q, placeholder: 'Shop name, city or area', 'aria-label': 'Search laundromats' });
+  const q = h('input', { type: 'search', value: state.q, placeholder: 'City or shop name', 'aria-label': 'Search laundromats' });
   const toggle = (key, label) => {
     const cb = h('input', { type: 'checkbox', checked: state[key] });
     cb.addEventListener('change', () => { state[key] = cb.checked; load(); });

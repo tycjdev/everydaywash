@@ -1,5 +1,5 @@
 // The shop app: sign-in, the shell (sidebar, top bar with scan box and branch picker) and a hash router.
-import { ICONS, alertBox, busy, clear, field, h, modal, select, svg, toast } from '../lib/dom.js';
+import { ICONS, alertBox, busy, clear, field, h, modal, select, svg, toast, watchTables } from '../lib/dom.js';
 import { ROLE_LABEL, SLUG, api, app, can, chooseBranch, go, myBranches, setSession } from './state.js';
 import * as dashboard from './dashboard.js';
 import * as board from './board.js';
@@ -14,6 +14,7 @@ import * as reports from './reports.js';
 import * as messages from './messages.js';
 
 const root = document.getElementById('root');
+watchTables(root);
 
 const ROUTES = [
   ['', dashboard.show],
@@ -54,16 +55,16 @@ const ROUTES = [
 const NAV = [
   { group: null, items: [['', 'Dashboard', 'dash', 'orders.view'], ['board', 'Status board', 'board', 'orders.view'],
     ['orders', 'Orders', 'list', 'orders.view'], ['customers', 'Customers', 'users', 'customers.view'],
-    ['pickups', 'Pickups & deliveries', 'truck', 'deliveries.manage'], ['my-route', 'My route', 'truck', 'deliveries.drive']] },
-  { group: 'Floor', items: [['machines', 'Machines', 'board', 'machines.use'], ['supplies', 'Supplies', 'bag', 'supplies.manage'],
-    ['partners', 'Partners', 'store', 'catalog.edit']] },
-  { group: 'Money', items: [['cash-up', 'Cash-up', 'coin', 'payments.take'], ['invoices', 'Invoices', 'list', 'reports.view'],
-    ['reports', 'Reports', 'dash', 'reports.view']] },
-  { group: 'Prices', items: [['services', 'Services & prices', 'tag'], ['price-lists', 'Price lists', 'tag', 'catalog.edit'],
-    ['promos', 'Promo codes', 'tag', 'catalog.edit'], ['packages', 'Packages', 'tag', 'catalog.edit']] },
-  { group: 'Customers', items: [['messages', 'Messages', 'mail', 'messages.manage'], ['campaigns', 'Campaigns', 'mail', 'messages.manage'],
-    ['reviews', 'Reviews', 'check', 'orders.view']] },
-  { group: 'Shop', items: [['branches', 'Branches', 'store'], ['people', 'People', 'user', 'people.manage'], ['hours', 'Staff hours', 'clock', 'people.manage'],
+    ['pickups', 'Pickups & deliveries', 'truck', 'deliveries.manage'], ['my-route', 'My route', 'route', 'deliveries.drive']] },
+  { group: 'Floor', items: [['machines', 'Machines', 'washer', 'machines.use'], ['supplies', 'Supplies', 'bottle', 'supplies.manage'],
+    ['partners', 'Partners', 'handshake', 'catalog.edit']] },
+  { group: 'Money', items: [['cash-up', 'Cash-up', 'till', 'payments.take'], ['invoices', 'Invoices', 'invoice', 'reports.view'],
+    ['reports', 'Reports', 'chart', 'reports.view']] },
+  { group: 'Prices', items: [['services', 'Services & prices', 'tag'], ['price-lists', 'Price lists', 'pricelist', 'catalog.edit'],
+    ['promos', 'Promo codes', 'percent', 'catalog.edit'], ['packages', 'Packages', 'gift', 'catalog.edit']] },
+  { group: 'Customers', items: [['messages', 'Messages', 'mail', 'messages.manage'], ['campaigns', 'Campaigns', 'megaphone', 'messages.manage'],
+    ['reviews', 'Reviews', 'star', 'orders.view']] },
+  { group: 'Shop', items: [['branches', 'Branches', 'store'], ['people', 'People', 'user', 'people.manage'], ['hours', 'Staff hours', 'calendar', 'people.manage'],
     ['settings', 'Settings', 'gear', 'settings.edit'], ['audit', 'Audit log', 'audit', 'audit.view']] },
 ];
 
@@ -98,7 +99,7 @@ function buildShell() {
     if (g.group) nav.append(h('div', { class: 'group' }, g.group));
     for (const [path, label, icon] of items) nav.append(h('a', { href: '#/' + path, 'data-path': path }, svg(ICONS[icon]), label));
   }
-  const scanInput = h('input', { type: 'search', placeholder: 'Scan a tag, or type a ticket, name or phone…', 'aria-label': 'Find an order' });
+  const scanInput = h('input', { type: 'search', placeholder: 'Scan a tag, ticket or name', 'aria-label': 'Find an order' });
   scanInput.addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter' || !scanInput.value.trim()) return;
     const code = scanInput.value.trim();
@@ -117,23 +118,44 @@ function buildShell() {
   branchSel?.addEventListener('change', () => { chooseBranch(Number(branchSel.value) || null); route(); });
   const content = h('main', { class: 'content', id: 'content', tabindex: '-1' });
   const u = app.user;
+  const menuBtn = h('button', { type: 'button', class: 'menu', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => openMenu(true) }, svg(ICONS.menu));
   shell = h('div', { class: 'app' },
     h('aside', { class: 'side' }, brand(`/s/${SLUG}/`), nav,
       h('div', { class: 'me' }, h('b', u.name), ROLE_LABEL[u.role], ' · ', h('a', { href: '#/account' }, 'My account'), ' · ',
         h('a', { href: '#', onclick: (e) => { e.preventDefault(); signOut(); } }, 'Sign out'))),
+    h('div', { class: 'scrim', onclick: () => openMenu(false) }),
     h('div', { class: 'main' },
-      h('header', { class: 'top' }, h('div', { class: 'scan' }, svg(ICONS.scan), scanInput), h('div', { class: 'grow' }), branchSel,
+      h('header', { class: 'top' }, menuBtn, h('div', { class: 'scan' }, svg(ICONS.scan), scanInput), h('div', { class: 'tools' }, branchSel,
         clockButton(), h('button', { class: 'small ghost', title: 'Hand this counter to a colleague with their PIN', onclick: switchUser }, svg(ICONS.users), 'Switch'),
-        can('orders.create') ? h('a', { class: 'btn primary small', href: '#/orders/new' }, svg(ICONS.plus), 'New order') : null),
+        can('orders.create') ? h('a', { class: 'btn primary small', href: '#/orders/new' }, svg(ICONS.plus), 'New order') : null)),
       app.shop.status !== 'active' ? alertBox('bad', 'This shop’s account is suspended. Contact the platform team.') : null,
       billingBanner(),
       content));
   clear(root, shell);
 }
 
+function openMenu(on) {
+  if (!shell) return;
+  shell.classList.toggle('menu-open', on);
+  shell.querySelector('.top .menu').setAttribute('aria-expanded', String(on));
+  if (on) (shell.querySelector('.nav a.active') || shell.querySelector('.nav a')).focus();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && shell?.classList.contains('menu-open')) { openMenu(false); shell.querySelector('.top .menu').focus(); }
+});
+
+// Folded cloth, drawn large, beside the sign-in form.
+const FOLD = '<svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M130 0h470L470 215H275z" fill="#fff"/><path d="M130 0v520h145V215z" fill="#ffc48a"/><path d="M275 300h260L425 480H275z" fill="#fff"/><path d="M130 520h145v26H130z" fill="#e9a765"/></svg>';
+
+function authShell(...kids) {
+  return h('div', { class: 'auth' },
+    h('div', { class: 'fold' }, svg(FOLD), h('h2', 'From the counter to the last fold.'),
+      h('p', 'Tickets, machines, deliveries and money for your laundry shop, in one place.')),
+    h('div', { class: 'box' }, ...kids));
+}
+
 function authPage(title, ...kids) {
-  clear(root, h('div', { class: 'auth' }, h('div', { class: 'box' },
-    h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', { style: { color: 'var(--ink-3)' } }, title))), ...kids)));
+  clear(root, authShell(h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', title))), ...kids));
 }
 
 function forgotPage() {
@@ -172,6 +194,7 @@ async function route() {
   if (!app.user) { if (app.shop && !root.querySelector('form input[type=password][autocomplete=current-password]')) signIn(); return; }
   if (app.user.must_change_password) return shop.forcePassword(root, start);
   if (!shell || !document.body.contains(shell)) buildShell();
+  openMenu(false);
   const { path, query } = currentPath();
   const [fn, params] = match(path);
   for (const a of shell.querySelectorAll('.nav a')) {
@@ -246,13 +269,12 @@ function signIn(message) {
     busy(btn, async () => begin(await api.post('/auth/login', { email: email.value, password: pw.value })), err);
   });
   const demo = DEMO[SLUG];
-  const demoBox = demo ? h('div', { class: 'demo' }, 'Demo accounts: ', Object.entries(demo).map(([role, addr]) =>
-    h('button', { type: 'button', class: 'small', onclick: () => { email.value = addr; pw.value = 'Demo-laundry-1'; } }, ROLE_LABEL[role]))) : null;
-  clear(root, h('div', { class: 'auth' }, h('div', { class: 'box' },
-    h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', { style: { color: 'var(--ink-3)' } }, 'Staff sign-in'))),
+  const demoBox = demo ? h('div', { class: 'demo' }, 'This is a demo shop. Look around as:', h('div', { class: 'who' }, Object.entries(demo).map(([role, addr]) =>
+    h('button', { type: 'button', onclick: () => { email.value = addr; pw.value = 'Demo-laundry-1'; form.requestSubmit(btn); } }, ROLE_LABEL[role])))) : null;
+  authPage('Staff sign-in',
     form, demoBox, h('p', { class: 'muted small', style: { marginTop: '16px', marginBottom: 0 } },
-      h('a', { href: '#/forgot' }, 'Forgot your password?'), ' · ', h('a', { href: '/' }, 'Foldwell home')))));
-  email.focus();
+      h('a', { href: '#/forgot' }, 'Forgot your password?'), ' · ', h('a', { href: '/' }, 'Foldwell home')));
+  if (window.innerWidth > 860) email.focus();
 }
 
 const DEMO = {
@@ -271,8 +293,8 @@ async function start() {
   try {
     begin(await api.get('/session'));
   } catch (e) {
-    clear(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, alertBox('bad', e.message),
-      h('div', { class: 'spacer' }), h('a', { class: 'btn', href: '/' }, 'Foldwell home'))));
+    clear(root, authShell(alertBox('bad', e.message),
+      h('div', { class: 'spacer' }), h('a', { class: 'btn', href: '/' }, 'Foldwell home')));
   }
 }
 

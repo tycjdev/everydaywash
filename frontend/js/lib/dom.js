@@ -172,7 +172,22 @@ export function chips(options, selected, onChange, { multi = true } = {}) {
 }
 
 export const ICONS = {
-  logo: '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0e7490"/><rect x="7" y="6" width="18" height="21" rx="3" fill="#fff"/><circle cx="16" cy="18" r="5.6" fill="#0e7490"/><path d="M12.3 18.6c1.3-1.3 2.6-1.3 3.7 0s2.4 1.3 3.7 0" stroke="#a5f3fc" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="11" cy="9.6" r="1.1" fill="#0e7490"/><rect x="14" y="8.8" width="8" height="1.6" rx=".8" fill="#cbd5e1"/></svg>',
+  // One strip of cloth, turned over at the corner, makes the F.
+  logo: '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="#7d2450"/><path d="M8 5.700h18l-3.800 6.300h-7.900z" fill="#fff"/><path d="M8 5.700v20.700h6.300V12z" fill="#ffc48a"/><path d="M14.300 14.700h8.700l-3.600 6h-5.100z" fill="#fff"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><path d="M8 18.5h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-6H16"/></svg>',
+  invoice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14 3v5h5M9.5 12.5h6M9.5 16h6"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8.500 16v-4M12.500 16V8M16.500 16v-6"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 10h17M8 3v4M16 3v4"/></svg>',
+  washer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="13.500" r="4.200"/><path d="M8 6.500h.01M11.500 6.500h4.500"/></svg>',
+  bottle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4v3.500l2.500 3V19a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2V9.500l2.500-3zM7.500 13.500h9"/></svg>',
+  handshake: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15.500 4.500 19 8l-3.500 3.500M20 16H5M8.500 12.500 5 16l3.500 3.500"/></svg>',
+  till: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16v8H4zM6.500 12l1.500-5h8l1.500 5M10 4h5v3M10.500 16h3"/></svg>',
+  pricelist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.500 8h4M15.500 8h.01M8.500 12h4M15.500 12h.01M8.500 16h4M15.500 16h.01"/></svg>',
+  percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 9V6h17v3a3 3 0 0 0 0 6v3h-17v-3a3 3 0 0 0 0-6zM14.500 9.500l-5 5M9.700 9.700h.01M14.300 14.300h.01"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.500h16V21H4zM3 7.500h18v4H3zM12 7.500V21M12 7.500C10 3 6 3.500 7 7.500M12 7.500c2-4.500 6-4 5 0"/></svg>',
+  megaphone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l9 4.500v-13L7 10zM7.500 14l1.500 6h2.500l-1-4.500M19 9.500c1 1.500 1 3.500 0 5"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.500 2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6-4.400-4.200 6-.8z"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   locate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -198,3 +213,25 @@ export const ICONS = {
   scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
   ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
 };
+
+// On phones a table row turns into a small card, and each cell needs its column's name.
+export function watchTables(rootEl) {
+  const seen = (el) => {
+    const t = el.closest?.('table.t');
+    for (const tb of t ? [t] : el.querySelectorAll?.('table.t') || []) {
+      const names = [...tb.querySelectorAll(':scope > thead th')].map((x) => x.textContent);
+      for (const tr of tb.querySelectorAll(':scope > tbody > tr')) {
+        let at = 0;
+        [...tr.children].forEach((td, i) => {
+          const name = td.colSpan > 1 ? '' : names[at];
+          at += td.colSpan;
+          if (name) td.dataset.label = name; else delete td.dataset.label;
+          td.classList.toggle('none', !td.children.length && ['', '—'].includes(td.textContent.trim()));
+          td.classList.toggle('span', i > 0 && (td.colSpan > 1 || !name));
+        });
+      }
+    }
+  };
+  new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) seen(n); })
+    .observe(rootEl, { childList: true, subtree: true });
+}

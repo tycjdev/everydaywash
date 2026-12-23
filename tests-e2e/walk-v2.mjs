@@ -19,7 +19,6 @@ const noModal = (w) => waitFor(w, () => !modalEl(w), 'the dialog to close');
 async function signIn(w, who) {
   await waitFor(w, () => $(w, '.demo button'), 'sign-in form');
   click(w, '.demo button', who);
-  submit(w);
   await waitText(w, 'Sign out');
 }
 

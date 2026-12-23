@@ -26,7 +26,6 @@ try {
   await waitText(w, "don't match");
   ok(true, 'a wrong password is refused');
   click(w, '.demo button', 'Owner');
-  submit(w);
   await waitText(w, 'Orders in today');
   ok(text(w).includes('Olivia Reyes') && text(w).includes('Ready for pickup'), 'owner lands on the dashboard');
   ok(/₱[\d,]+\.\d\d/.test(content(w)), 'money in pesos');

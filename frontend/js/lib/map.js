@@ -7,9 +7,9 @@ export function baseMap(el, config, { center = [20, 10], zoom = 2, scrollWheelZo
   return map;
 }
 
-export function pinIcon(color = '#0e7490', { active = false, label = '' } = {}) {
+export function pinIcon(color = '#7d2450', { active = false, label = '' } = {}) {
   const size = active ? 42 : 34;
-  const html = `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 31s11-9.6 11-18A11 11 0 0 0 5 13c0 8.4 11 18 11 18z" fill="${color}" stroke="#fff" stroke-width="2"/><circle cx="16" cy="13" r="5" fill="#fff"/></svg>${label ? `<span class="pin-label">${label}</span>` : ''}`;
+  const html = `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 31s11-9.6 11-18A11 11 0 0 0 5 13c0 8.4 11 18 11 18z" fill="${color}" stroke="#fff" stroke-width="2"/><circle cx="16" cy="13" r="${label ? 7.5 : 5}" fill="#fff"/></svg>${label ? `<span class="pin-label">${label}</span>` : ''}`;
   return L.divIcon({ html, className: 'fw-pin' + (active ? ' active' : ''), iconSize: [size, size], iconAnchor: [size / 2, size - 1], popupAnchor: [0, -size + 6] });
 }
 
