@@ -58,22 +58,35 @@ function header(active) {
 }
 
 export function staffSignIn() {
-  const input = h('input', { placeholder: 'your-shop', autocomplete: 'organization', 'aria-label': 'Shop web address' });
+  const input = h('input', { placeholder: 'e.g. TYCJdev Laundry', autocomplete: 'organization', required: true });
   const err = alertBox('bad'); err.hidden = true;
   const btn = h('button', { class: 'primary', type: 'submit' }, 'Continue');
+  const found = h('div', { class: 'stack', style: { gap: '6px' } });
+  const sample = h('p', { class: 'small muted', style: { margin: 0 }, hidden: true }, 'Just looking? ',
+    h('a', { href: '/s/tycjdev/' }, 'Try the sample shop, TYCJdev Laundry'));
   const form = h('form', { class: 'stack' },
-    h('p', { class: 'muted', style: { margin: 0 } }, 'Staff sign in on their shop’s own page. Enter your shop’s web address, the part after /s/.'),
-    err, field('Shop web address', h('div', { class: 'signup' }, h('div', { class: 'slugrow' }, h('span', `${location.host}/s/`), input))), btn);
+    h('p', { class: 'muted', style: { margin: 0 } }, 'For laundry owners and staff. Customers don’t need to sign in.'),
+    err, field('Your shop’s name or web address', input), btn, found, sample);
+  const exists = async (slug) => { const r = await api.get('/slug-available', { slug }); return !r.available && !!r.slug; };
+  const open = (slug) => { location.href = `/s/${slug}/`; };
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    clear(found);
     busy(btn, async () => {
-      const slug = input.value.trim().toLowerCase().replace(/^.*\/s\//, '').replace(/\/.*$/, '');
-      const r = await api.get('/slug-available', { slug });
-      if (r.available || !r.slug) throw new Error("We couldn't find a shop at that address.");
-      location.href = `/s/${r.slug}/`;
+      const typed = input.value.trim();
+      const slug = typed.toLowerCase().replace(/^.*\/s\//, '').replace(/\/.*$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      if (slug.length >= 3 && await exists(slug)) { open(slug); return; }
+      const want = typed.toLowerCase();
+      const byName = new Map((await api.get('/shops', { q: typed })).shops
+        .filter((s) => s.name.toLowerCase().includes(want)).map((s) => [s.shop, s.name]));
+      if (!byName.size) throw new Error('We couldn’t find that shop. Check the spelling, or use the web address you chose when you signed up.');
+      if (byName.size === 1) { open([...byName.keys()][0]); return; }
+      clear(found, h('div', { class: 'small muted' }, 'Which one is yours?'),
+        ...[...byName].map(([key, name]) => h('a', { class: 'btn', href: `/s/${key}/` }, name)));
     }, err);
   });
   modal('Shop sign-in', form);
+  exists('tycjdev').then((yes) => { sample.hidden = !yes; }).catch(() => {});
 }
 
 // Pages take a token when they start and pass it back here, so a slow page can't replace a newer one.

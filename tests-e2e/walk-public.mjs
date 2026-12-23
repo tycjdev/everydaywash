@@ -28,6 +28,20 @@ try {
   await waitFor(w, () => /near you, closest first/.test($(w, '.explore .count').textContent), 'nearby list');
   ok($(w, '.shop-card .name').textContent === 'Bubble Lane Laundry' && / away/.test($(w, '.shop-card').textContent), '"Near me" lists the closest laundromat first, with how far it is');
 
+  ctx.step = 'shop sign-in';
+  const css = await (await fetch(`${process.env.BASE || 'http://localhost:8080'}/static/css/base.css`)).text();
+  const layer = (name) => Number(new RegExp(`^\\.${name} \\{[^}]*z-index: (\\d+)`, 'm').exec(css)?.[1]);
+  ok(layer('modal-back') > 1000 && layer('toast-host') > 1000, 'dialogs and messages open above the map');
+  click(w, 'a', 'Shop sign-in');
+  await waitText(w, 'Try the sample shop');
+  setVal(w, field(w, 'Your shop’s name'), 'No Such Laundry');
+  submit(w, $(w, '.modal form'));
+  await waitText(w, 'couldn’t find that shop');
+  setVal(w, field(w, 'Your shop’s name'), 'laundry');
+  submit(w, $(w, '.modal form'));
+  await waitText(w, 'Which one is yours?');
+  ok($$(w, '.modal a.btn').some((a) => a.getAttribute('href') === '/s/tycjdev/'), 'shop sign-in finds a shop by its name');
+
   ctx.step = 'shop page';
   w = await browser('/l/tycjdev/capitol-hill', './public.bundle.js');
   await waitText(w, 'Services and prices');
