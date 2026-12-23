@@ -1,9 +1,9 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from foldwell import models  # noqa: F401  (registers tables)
-from foldwell.config import get_settings
-from foldwell.db import Base
+from everydaywash import models  # noqa: F401  (registers tables)
+from everydaywash.config import get_settings
+from everydaywash.db import Base
 
 # Migrations run as the connecting (owner) user, not the app role, so they can create tables and policies.
 

@@ -1,5 +1,5 @@
 {
-  "name": "foldwell-e2e",
+  "name": "everydaywash-e2e",
   "private": true,
   "type": "module",
   "devDependencies": { "esbuild": "^0.25.0", "jsdom": "^26.0.0" }

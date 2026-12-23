@@ -50,7 +50,7 @@ export async function countries() {
 function header(active) {
   const link = (href, label, key) => h('a', { href, class: key === active ? 'on' : null }, label);
   return h('header', { class: 'site-top' },
-    h('a', { href: '/', class: 'brand', style: { textDecoration: 'none' } }, svg(ICONS.logo), h('div', 'Foldwell', h('small', 'Laundromats near you'))),
+    h('a', { href: '/', class: 'brand', style: { textDecoration: 'none' } }, svg(ICONS.logo), h('div', 'EverydayWash', h('small', 'Laundromats near you'))),
     h('nav', { 'aria-label': 'Main' },
       link('/', 'Find a laundromat', 'map'), link('/track', 'Track an order', 'track'),
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); staffSignIn(); } }, 'Shop sign-in'),

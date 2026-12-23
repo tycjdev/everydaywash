@@ -51,7 +51,8 @@ export async function show() {
   function renderList() {
     const b = map.getBounds();
     const c = map.getCenter();
-    const inView = shops.filter((s) => b.contains([s.lat, s.lng]));
+    // Near someone: every shop, closest first. Otherwise: what's in this part of the map.
+    const inView = state.me ? [...shops] : shops.filter((s) => b.contains([s.lat, s.lng]));
     const dist = (s) => map.distance(c, [s.lat, s.lng]);
     inView.sort((a, z) => (state.me ? a.distance_km - z.distance_km : dist(a) - dist(z)));
     count.replaceChildren(state.me && shops.length ? nearText() : shops.length
@@ -187,6 +188,7 @@ export async function show() {
       fitNear();
       renderList();
       results.scrollTop = 0;
+      if (innerWidth <= 860) count.scrollIntoView?.({ block: 'center' }); // on a phone the list is below the map
     } catch (e) { toast(e.message, true); }
     nearBtn.disabled = false;
     nearBtn.lastChild.textContent = 'Laundromats near me';

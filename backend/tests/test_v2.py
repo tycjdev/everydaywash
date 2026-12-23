@@ -7,12 +7,12 @@ import json
 import time
 from datetime import UTC, date, datetime, timedelta
 
-from foldwell import notify, online_payments
-from foldwell.config import get_settings
-from foldwell.db import platform_session
-from foldwell.models import AuthToken, Order
-from foldwell.security import hash_token
-from foldwell.worker import hourly, send_messages
+from everydaywash import notify, online_payments
+from everydaywash.config import get_settings
+from everydaywash.db import platform_session
+from everydaywash.models import AuthToken, Order
+from everydaywash.security import hash_token
+from everydaywash.worker import hourly, send_messages
 from tests.conftest import PASSWORD, Client, add_user, branch_id, customer, order, service_id, set_price, signup
 
 S = "/api/s/suds"
@@ -106,7 +106,7 @@ def test_cash_up_and_reports(shop):
     order(shop, "suds", c["id"], [("WF", 2)], payment={"amount": 100, "method": "card"})
     b = branch_id(shop, "suds")
     today = datetime.now(UTC).astimezone().date()
-    from foldwell.locale_data import zone
+    from everydaywash.locale_data import zone
     today = datetime.now(zone("Asia/Manila")).date()
     cu = shop.ok("get", f"{S}/cash-up", params={"branch_id": b, "day": today.isoformat()})
     assert cu["expected_cash"] == 200
@@ -160,7 +160,7 @@ def test_pickups_routes_driver_and_repeating(shop):
                                                    "end": "10:00", "starts_on": date.today().isoformat(), "address": "Hotel Uno"})
     assert rec["id"]
     with platform_session() as db:
-        from foldwell.models import Pickup
+        from everydaywash.models import Pickup
         made = db.query(Pickup).filter(Pickup.source == "recurring").count()
     assert made == 2  # the next two weeks are on the board straight away
     assert shop.ok("post", f"{S}/recurring/generate")["created"] == 0
@@ -174,7 +174,7 @@ def test_public_booking_confirm_and_review(shop):
                                                                                      "phone_display", "country")},
                                                "pickup_delivery": True})
     with platform_session() as db:
-        from foldwell.models import Tenant
+        from everydaywash.models import Tenant
         db.query(Tenant).update({"listing_status": "approved"})
         db.commit()
     shop.ok("put", f"{S}/messages/settings", json={"notify_email": True, "notify_sms": True, "reminder_days": 3,
@@ -365,9 +365,9 @@ def test_plans_trials_and_limits():
 
 
 def test_custom_domain_and_subdomain(shop):
-    get_settings().base_domain = "foldwell.test"
+    get_settings().base_domain = "everydaywash.test"
     try:
-        assert shop.put(f"{S}/domain", json={"custom_domain": "suds.foldwell.test"}).status_code == 422
+        assert shop.put(f"{S}/domain", json={"custom_domain": "suds.everydaywash.test"}).status_code == 422
         assert shop.ok("put", f"{S}/domain", json={"custom_domain": "https://Laundry.Suds-Example.com/"})["custom_domain"] == \
             "laundry.suds-example.com"
         other = signup("bravo", "Bravo")
@@ -434,7 +434,7 @@ def test_new_tables_are_isolated():
 
 
 def _admin() -> Client:
-    from foldwell.cli import ensure_admin
+    from everydaywash.cli import ensure_admin
     ensure_admin("root@platform.test", "Root", PASSWORD)
     c = Client()
     c.ok("post", "/api/platform/login", json={"email": "root@platform.test", "password": PASSWORD})

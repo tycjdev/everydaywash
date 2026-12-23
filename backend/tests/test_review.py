@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from foldwell.config import get_settings
+from everydaywash.config import get_settings
 
 from .conftest import add_user, branch_id, customer, order, service_id, set_price, sign_in, signup
 
@@ -116,9 +116,9 @@ def test_an_invoiced_order_cannot_change_price_behind_the_invoice(s):
 def _paid_link(amount_cash):
     from sqlalchemy import select
 
-    from foldwell.db import SessionLocal, scope
-    from foldwell.models import Order, PaymentLink, Tenant
-    from foldwell.online_payments import record_paid
+    from everydaywash.db import SessionLocal, scope
+    from everydaywash.models import Order, PaymentLink, Tenant
+    from everydaywash.online_payments import record_paid
     with SessionLocal() as db:
         scope(db, all_tenants=True)
         tid = db.scalar(select(Tenant.id))
@@ -150,7 +150,7 @@ def test_a_card_payment_on_a_cancelled_order_is_not_lost(s):
 
 
 def test_an_old_payment_link_is_closed_when_the_amount_changes(s, monkeypatch):
-    from foldwell import online_payments as op
+    from everydaywash import online_payments as op
     calls = []
 
     def fake(path, data, account):

@@ -95,7 +95,7 @@ export async function verify([token]) {
   } catch (e) {
     body = alertBox('warn', e.message);
   }
-  layout(t, '', h('div', { class: 'page narrow' }, card('Email check', h('div', { class: 'stack' }, body, h('a', { href: '/' }, 'Foldwell home')))));
+  layout(t, '', h('div', { class: 'page narrow' }, card('Email check', h('div', { class: 'stack' }, body, h('a', { href: '/' }, 'EverydayWash home')))));
 }
 
 export async function unsubscribe([token]) {

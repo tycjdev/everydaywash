@@ -7,7 +7,7 @@ Create Date: 2026-12-23 11:51:48.944635
 from alembic import op
 import sqlalchemy as sa
 
-from foldwell.config import get_settings
+from everydaywash.config import get_settings
 
 
 revision = '0001'
@@ -649,26 +649,26 @@ def secure() -> None:
     op.execute(f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{role}"')
     op.execute(f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{role}"')
     op.execute(f'REVOKE ALL ON alembic_version FROM "{role}"')
-    # The scope a transaction works in (set by foldwell.db at the start of every transaction).
+    # The scope a transaction works in (set by everydaywash.db at the start of every transaction).
     op.execute("""
-        CREATE FUNCTION fw_tenant() RETURNS bigint LANGUAGE sql STABLE AS
+        CREATE FUNCTION ew_tenant() RETURNS bigint LANGUAGE sql STABLE AS
         $$ SELECT nullif(current_setting('app.tenant_id', true), '')::bigint $$""")
     op.execute("""
-        CREATE FUNCTION fw_all() RETURNS boolean LANGUAGE sql STABLE AS
+        CREATE FUNCTION ew_all() RETURNS boolean LANGUAGE sql STABLE AS
         $$ SELECT coalesce(current_setting('app.all_tenants', true), '') = 'on' $$""")
     for t in SHOP_TABLES:
         op.execute(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY")
-        op.execute(f"CREATE POLICY shop_isolation ON {t} USING (tenant_id = fw_tenant() OR fw_all()) "
-                   f"WITH CHECK (tenant_id = fw_tenant() OR fw_all())")
+        op.execute(f"CREATE POLICY shop_isolation ON {t} USING (tenant_id = ew_tenant() OR ew_all()) "
+                   f"WITH CHECK (tenant_id = ew_tenant() OR ew_all())")
     # Shop names and slugs are public; only the shop itself (or the platform) may change its row.
     op.execute("ALTER TABLE tenants ENABLE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE tenants FORCE ROW LEVEL SECURITY")
     op.execute("CREATE POLICY tenant_read ON tenants FOR SELECT USING (true)")
-    op.execute("CREATE POLICY tenant_update ON tenants FOR UPDATE USING (id = fw_tenant() OR fw_all()) "
-               "WITH CHECK (id = fw_tenant() OR fw_all())")
-    op.execute("CREATE POLICY tenant_insert ON tenants FOR INSERT WITH CHECK (fw_all())")
-    op.execute("CREATE POLICY tenant_delete ON tenants FOR DELETE USING (fw_all())")
+    op.execute("CREATE POLICY tenant_update ON tenants FOR UPDATE USING (id = ew_tenant() OR ew_all()) "
+               "WITH CHECK (id = ew_tenant() OR ew_all())")
+    op.execute("CREATE POLICY tenant_insert ON tenants FOR INSERT WITH CHECK (ew_all())")
+    op.execute("CREATE POLICY tenant_delete ON tenants FOR DELETE USING (ew_all())")
 
 
 def downgrade() -> None:
@@ -753,4 +753,4 @@ def downgrade() -> None:
     op.drop_table('tenants')
     op.drop_table('platform_users')
     # ### end Alembic commands ###
-    op.execute("DROP FUNCTION IF EXISTS fw_tenant(), fw_all()")
+    op.execute("DROP FUNCTION IF EXISTS ew_tenant(), ew_all()")

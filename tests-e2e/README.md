@@ -1,7 +1,7 @@
 # Browser walk-throughs
 
 `walk-public.mjs`, `walk-app.mjs` and `walk-v2.mjs` run the real web pages (bundled with esbuild) inside jsdom against a running
-Foldwell with the demo data loaded. Map tiles and place search are not fetched; place search answers from a
+EverydayWash with the demo data loaded. Map tiles and place search are not fetched; place search answers from a
 fixture.
 
 ```sh

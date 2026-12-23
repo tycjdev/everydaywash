@@ -7,7 +7,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["B008"]  # FastAPI's Depends() in defaults
 
 [lint.isort]
-known-first-party = ["foldwell", "tests"]
+known-first-party = ["everydaywash", "tests"]
 
 [lint.per-file-ignores]
-"foldwell/demo.py" = ["E501"]
+"everydaywash/demo.py" = ["E501"]

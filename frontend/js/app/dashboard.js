@@ -21,7 +21,7 @@ export async function show(_p, el, query) {
     pending: alertBox('info', 'Your shop is waiting for a quick check before it appears on the public map. Everything else works already.'),
     rejected: alertBox('warn', 'Your shop isn’t on the public map. ', app.shop.listing_note || '', ' Contact the platform team if you think this is a mistake.'),
   }[setup.listing_status];
-  const welcome = query.welcome ? alertBox('ok', h('b', `Welcome to Foldwell, ${app.user.name.split(' ')[0]}!`), ' Your shop is ready. Set your prices, then take your first order.') : null;
+  const welcome = query.welcome ? alertBox('ok', h('b', `Welcome to EverydayWash, ${app.user.name.split(' ')[0]}!`), ' Your shop is ready. Set your prices, then take your first order.') : null;
   const chart = d.takings_14d ? takingsChart(d.takings_14d, f) : null;
   const methods = d.takings_by_method && Object.keys(d.takings_by_method).length
     ? h('div', { class: 'legend', style: { marginTop: '8px', flexWrap: 'wrap' } }, Object.entries(d.takings_by_method).map(([m, v]) => h('span', `${m}: ${f.money(v)}`))) : null;

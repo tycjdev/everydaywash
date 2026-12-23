@@ -15,7 +15,7 @@ export async function branches(_p, el) {
   const list = await api.get('/branches');
   const f = app.f;
   const listed = app.shop.listing_status === 'approved';
-  clear(el, pageHead('Branches', listed ? 'Public branches appear on the Foldwell map.' : 'Your branches appear on the Foldwell map once the shop is approved.',
+  clear(el, pageHead('Branches', listed ? 'Public branches appear on the EverydayWash map.' : 'Your branches appear on the EverydayWash map once the shop is approved.',
     can('branches.edit') ? h('a', { class: 'btn primary', href: '#/branches/new' }, svg(ICONS.plus), 'Branch') : null),
   h('div', { class: 'grid k2' }, list.map((b) => {
     const ol = openLabel(b.open, f);
@@ -108,7 +108,7 @@ export async function branchForm({ id }, el) {
           h('label', { class: 'check' }, flags.drop_off, 'Drop-off wash & fold'), h('label', { class: 'check' }, flags.self_service, 'Self-service machines'),
           h('label', { class: 'check' }, flags.pickup_delivery, 'Pickup & delivery'), field('Delivery note', dnote))),
         card('Public page', h('div', { class: 'stack', style: { gap: '8px' } },
-          h('label', { class: 'check' }, flags.is_public, 'Show on the Foldwell map'), h('label', { class: 'check' }, flags.show_phone, 'Show phone number'),
+          h('label', { class: 'check' }, flags.is_public, 'Show on the EverydayWash map'), h('label', { class: 'check' }, flags.show_phone, 'Show phone number'),
           h('label', { class: 'check' }, flags.show_email, 'Show email address'), h('label', { class: 'check' }, flags.is_active, 'Open for business'))),
         isNew ? null : card('Photos', h('div', { class: 'stack' }, photos,
           edit ? h('div', file, h('button', { class: 'small', onclick: () => file.click() }, svg(ICONS.plus), 'Add photo'), h('span', { class: 'muted small' }, ' JPEG, PNG or WebP, up to 3 MB')) : null)))));
@@ -202,10 +202,10 @@ export async function settings(_p, el) {
       invoice_terms_days: Number(terms.value || 0) });
     const sess = await api.get('/session'); setSession({ ...sess, shop });
     toast('Settings saved.');
-    window.dispatchEvent(new Event('fw:shell'));
+    window.dispatchEvent(new Event('ew:shell'));
   }, err));
   const cfg = await config();
-  const listing = { approved: ['On the Foldwell map', 'ok'], pending: ['Waiting for approval', 'warn'], rejected: ['Not on the map', 'bad'] }[s.listing_status];
+  const listing = { approved: ['On the EverydayWash map', 'ok'], pending: ['Waiting for approval', 'warn'], rejected: ['Not on the map', 'bad'] }[s.listing_status];
   clear(el, pageHead('Settings', s.name, save), err,
     h('div', { class: 'grid split' },
       h('div', { class: 'stack' },
@@ -240,7 +240,7 @@ function domainCard(cfg) {
   btn.addEventListener('click', () => busy(btn, async () => {
     const r = await api.put('/domain', { custom_domain: input.value || null });
     app.shop.custom_domain = r.custom_domain;
-    toast(r.custom_domain ? 'Domain saved. Point it at Foldwell as below.' : 'Domain removed.');
+    toast(r.custom_domain ? 'Domain saved. Point it at EverydayWash as below.' : 'Domain removed.');
   }, err));
   return card('Your own domain', h('div', { class: 'stack' }, err,
     h('div', { class: 'muted small' }, 'Use your own address for the staff app, such as laundry.yourname.com. At your domain provider, add a CNAME record for it pointing to ',

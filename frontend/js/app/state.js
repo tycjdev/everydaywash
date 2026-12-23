@@ -2,7 +2,7 @@
 import { makeApi } from '../lib/api.js';
 import { formatter } from '../lib/fmt.js';
 
-export const SLUG = document.querySelector('meta[name=fw-shop]')?.content || location.pathname.split('/')[2];
+export const SLUG = document.querySelector('meta[name=ew-shop]')?.content || location.pathname.split('/')[2];
 export const app = { shop: null, user: null, branches: [], f: formatter(), branchId: null, onSignedOut: () => {} };
 export const api = makeApi(`/api/s/${SLUG}`, { onSignedOut: () => app.onSignedOut() });
 
@@ -16,7 +16,7 @@ export function setSession(s) {
   }
   if (s.shop?.brand_color) document.documentElement.style.setProperty('--accent', s.shop.brand_color);
   const mine = myBranches();
-  const saved = Number(localStorage.getItem(`fw:${SLUG}:branch`));
+  const saved = Number(localStorage.getItem(`ew:${SLUG}:branch`));
   app.branchId = mine.some((b) => b.id === saved) ? saved : (mine.length === 1 ? mine[0].id : null);
   cache.clear();
 }
@@ -30,7 +30,7 @@ export function myBranches() {
 
 export function chooseBranch(id) {
   app.branchId = id || null;
-  localStorage.setItem(`fw:${SLUG}:branch`, id || '');
+  localStorage.setItem(`ew:${SLUG}:branch`, id || '');
 }
 
 export function branchName(id) { return app.branches.find((b) => b.id === id)?.name || ''; }

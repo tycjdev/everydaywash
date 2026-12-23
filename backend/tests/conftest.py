@@ -4,22 +4,22 @@ from pathlib import Path
 
 import pytest
 
-os.environ["FOLDWELL_DATABASE_URL"] = os.environ.get(
-    "FOLDWELL_TEST_DATABASE_URL", "postgresql+psycopg://foldwell:foldwell@localhost:5432/foldwell_test")
-os.environ["FOLDWELL_PUBLIC_URL"] = "http://test.local"
+os.environ["EVERYDAYWASH_DATABASE_URL"] = os.environ.get(
+    "EVERYDAYWASH_TEST_DATABASE_URL", "postgresql+psycopg://everydaywash:everydaywash@localhost:5432/everydaywash_test")
+os.environ["EVERYDAYWASH_PUBLIC_URL"] = "http://test.local"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
-from foldwell import notify  # noqa: E402
-from foldwell.common import login_throttle, signup_throttle, track_throttle  # noqa: E402
-from foldwell.config import get_settings  # noqa: E402
-from foldwell.main import app  # noqa: E402
+from everydaywash import notify  # noqa: E402
+from everydaywash.common import login_throttle, signup_throttle, track_throttle  # noqa: E402
+from everydaywash.config import get_settings  # noqa: E402
+from everydaywash.main import app  # noqa: E402
 
 PASSWORD = "Correct-horse-9"
 FIRST_PASSWORD = "Given-by-shop-1"
 ROOT = Path(__file__).resolve().parents[1]
-owner_engine = create_engine(os.environ["FOLDWELL_DATABASE_URL"])  # the migration user, for setup only
+owner_engine = create_engine(os.environ["EVERYDAYWASH_DATABASE_URL"])  # the migration user, for setup only
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -35,8 +35,8 @@ def fresh_db(migrated):
     with owner_engine.begin() as c:
         tables = [r[0] for r in c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'"))]
         c.execute(text(f"TRUNCATE {', '.join(t for t in tables if t != 'alembic_version')} RESTART IDENTITY CASCADE"))
-    from foldwell.routes.account import forgot_throttle
-    from foldwell.routes.public_extras import book_throttle, review_throttle
+    from everydaywash.routes.account import forgot_throttle
+    from everydaywash.routes.public_extras import book_throttle, review_throttle
     for t in (login_throttle, signup_throttle, track_throttle, forgot_throttle, book_throttle, review_throttle):
         t.reset()
     s = get_settings()

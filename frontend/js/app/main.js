@@ -88,7 +88,7 @@ function currentPath() {
 let shell = null;
 
 function brand(small) {
-  return h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', small)));
+  return h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'EverydayWash', h('small', small)));
 }
 
 function buildShell() {
@@ -156,7 +156,7 @@ function authShell(...kids) {
 }
 
 function authPage(title, ...kids) {
-  clear(root, authShell(h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'Foldwell', h('small', title))), ...kids));
+  clear(root, authShell(h('div', { class: 'brand' }, svg(ICONS.logo), h('div', app.shop?.name || 'EverydayWash', h('small', title))), ...kids));
 }
 
 function forgotPage() {
@@ -296,13 +296,13 @@ async function start() {
     begin(await api.get('/session'));
   } catch (e) {
     clear(root, authShell(alertBox('bad', e.message),
-      h('div', { class: 'spacer' }), h('a', { class: 'btn', href: '/' }, 'Foldwell home')));
+      h('div', { class: 'spacer' }), h('a', { class: 'btn', href: '/' }, 'EverydayWash home')));
   }
 }
 
 app.onSignedOut = () => { if (app.user) { setSession({ shop: app.shop, user: null }); shell = null; signIn('Your session ended. Please sign in again.'); } };
 window.addEventListener('hashchange', route);
 export const restart = start;
-window.addEventListener('fw:shell', () => { shell = null; route(); });
+window.addEventListener('ew:shell', () => { shell = null; route(); });
 start();
 window.addEventListener('error', (e) => toast(e.message, true));

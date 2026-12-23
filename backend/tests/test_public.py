@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 
-from foldwell import hours
-from foldwell.cli import ensure_admin
-from foldwell.config import get_settings
+from everydaywash import hours
+from everydaywash.cli import ensure_admin
+from everydaywash.config import get_settings
 from tests.conftest import PASSWORD, Client, branch_id, set_price, signup
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64

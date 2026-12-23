@@ -161,7 +161,7 @@ export async function myRoute(_p, el) {
         p.order && p.order.balance > 0 && ['scheduled', 'en_route'].includes(p.status) ? h('div', { class: 'row', style: { marginTop: '6px' } },
           h('b', { class: 'bad-text' }, `Collect ${app.f.money(p.order.balance)}`),
           can('payments.take') ? h('a', { class: 'btn small', href: `#/orders/${p.order.id}` }, 'Take payment') : null) : null),
-      ['scheduled', 'en_route'].includes(p.status) ? h('div', { class: 'stack', style: { gap: '6px' } },
+      ['scheduled', 'en_route'].includes(p.status) ? h('div', { class: 'stop-acts' },
         p.status === 'scheduled' ? h('button', { class: 'small', onclick: () => quick(p, 'en_route') }, 'On my way') : null,
         h('button', { class: 'small primary', onclick: () => statusModal(p, 'done').then((ok) => ok && reload()) }, 'Done'),
         h('button', { class: 'small ghost', onclick: () => statusModal(p, 'failed').then((ok) => ok && reload()) }, 'Couldn’t')) : null)))))

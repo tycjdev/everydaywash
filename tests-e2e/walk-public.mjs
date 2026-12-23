@@ -2,15 +2,15 @@
 import { $, $$, browser, click, ctx, field, ok, problems, setVal, submit, text, waitFor, waitText } from './harness.mjs';
 
 const run = Number(process.env.RUN || Date.now() % 100000);
-const pins = (w) => w.document.querySelectorAll('.leaflet-marker-icon.fw-pin').length;
+const pins = (w) => w.document.querySelectorAll('.leaflet-marker-icon.ew-pin').length;
 const shown = (w) => Number(/of (\d+) /.exec($(w, '.explore .count')?.textContent || '')?.[1] ?? -1);
 
 try {
   ctx.step = 'map';
   let w = await browser('/', './public.bundle.js');
   await waitFor(w, () => shown(w) >= 0, 'map results');
-  const total = shown(w); // 13 demo branches, plus shops earlier runs of this test signed up
-  ok(total >= 13, `map lists ${total} laundromats`);
+  const total = shown(w); // 14 demo branches, plus shops earlier runs of this test signed up
+  ok(total >= 14, `map lists ${total} laundromats`);
   ok(pins(w) === total, `${total} pins on the map`);
   click(w, '.chip', 'Self-service');
   await waitFor(w, () => shown(w) !== total, 'filter');
@@ -23,18 +23,19 @@ try {
   ok(true, 'searching "Austin" shows the 2 Austin branches');
   setVal(w, $(w, '.finder input[type=search]'), '');
   await waitFor(w, () => pins(w) === total, 'all pins again');
-  click(w, 'button', 'Near me');
-  await waitFor(w, () => $(w, '.fw-me'), 'my location');
-  ok(true, '"Near me" puts you on the map');
+  click(w, 'button', 'Laundromats near me');
+  await waitFor(w, () => $(w, '.ew-me'), 'my location');
+  await waitFor(w, () => /near you, closest first/.test($(w, '.explore .count').textContent), 'nearby list');
+  ok($(w, '.shop-card .name').textContent === 'Bubble Lane Laundry' && / away/.test($(w, '.shop-card').textContent), '"Near me" lists the closest laundromat first, with how far it is');
 
   ctx.step = 'shop page';
-  w = await browser('/l/bubble-lane/makati-poblacion', './public.bundle.js');
+  w = await browser('/l/tycjdev/capitol-hill', './public.bundle.js');
   await waitText(w, 'Services and prices');
-  ok(text(w).includes('Bubble Lane Laundry') && text(w).includes('Verified'), 'shop page shows name and verified mark');
-  ok(/₱65\.00/.test(text(w)) && text(w).includes('Minimum 3 kg'), 'prices in pesos with the minimum');
-  ok(text(w).includes('Prices include VAT (12%)'), 'tax note');
+  ok(text(w).includes('TYCJdev Laundry') && text(w).includes('Verified'), 'shop page shows name and verified mark');
+  ok(/\$2\.00/.test(text(w)) && text(w).includes('Minimum 10 lb'), 'prices in dollars with the minimum');
+  ok(text(w).includes('Sales tax (10.35%) is added'), 'tax note');
   ok($$(w, '.gallery img').length === 2, 'photos shown');
-  ok(text(w).includes('More Bubble Lane Laundry branches') && text(w).includes('Cebu'), 'other branches listed');
+  ok(text(w).includes('More TYCJdev Laundry branches') && text(w).includes('Ballard'), 'other branches listed');
   w = await browser('/l/rinse-repeat/south-congress', './public.bundle.js');
   await waitText(w, 'Services and prices');
   ok(text(w).includes('$1.89') && text(w).includes('per lb') && text(w).includes('Sales tax (8.25%) is added'), 'US shop: dollars per pound, tax on top');
@@ -76,7 +77,7 @@ try {
   setVal(w, field(w, 'Your name'), 'Inês Teste'); setVal(w, field(w, 'Email'), `ines${run}@example.com`); setVal(w, field(w, 'Password'), 'Lisboa-lav-2026');
   submit(w, $(w, 'form.signup'));
   // the page then goes to /s/<slug>/ (jsdom doesn't follow it, so check the sign-in it leaves behind)
-  await waitFor(w, () => Object.keys(w.__jar).some((k) => k.startsWith('fw_s')), 'owner signed in');
+  await waitFor(w, () => Object.keys(w.__jar).some((k) => k.startsWith('ew_s')), 'owner signed in');
   const cookie = Object.entries(w.__jar).map(([k, v]) => `${k}=${v}`).join('; ');
   const me = await (await fetch(`${process.env.BASE || 'http://localhost:8080'}/api/s/${slug}/session`, { headers: { cookie } })).json();
   ok(me.user?.role === 'owner' && me.shop.currency === 'EUR' && me.shop.tax_name === 'IVA', `sign-up creates the shop and signs the owner in (${me.user?.name}, ${me.shop.currency})`);
@@ -84,7 +85,7 @@ try {
   ctx.step = 'platform admin';
   w = await browser('/admin', './public.bundle.js');
   await waitText(w, 'Platform admin');
-  setVal(w, field(w, 'Email'), 'admin@foldwell.demo'); setVal(w, field(w, 'Password'), 'Demo-laundry-1');
+  setVal(w, field(w, 'Email'), 'admin@everydaywash.demo'); setVal(w, field(w, 'Password'), 'Demo-laundry-1');
   submit(w);
   await waitText(w, 'Waiting for approval');
   await waitText(w, `Suds Test ${run}`);

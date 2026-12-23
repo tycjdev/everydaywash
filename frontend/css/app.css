@@ -106,6 +106,8 @@ ol.timeline { margin: 0; padding-left: 18px; display: flex; flex-direction: colu
 .stop.big { align-items: flex-start; padding: 12px; }
 .stop .grow { flex: 1; min-width: 200px; }
 .stop select { width: auto; }
+.stop-acts { display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 860px) { .stop-acts { flex-direction: row; width: 100%; } .stop-acts button { flex: 1; } }
 .seq { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; flex: none; }
 .route-map { height: 240px; border-radius: 8px; border: 1px solid var(--line); }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }

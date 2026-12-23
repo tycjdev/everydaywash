@@ -43,7 +43,7 @@ export async function detail({ id }, el) {
   clear(el,
     h('div', { class: 'crumbs' }, h('a', { href: '#/customers' }, 'Customers'), ' / ', c.code),
     pageHead(c.name, [c.code, c.phone_display, c.email].filter(Boolean).join(' · '),
-      can('orders.create') ? h('a', { class: 'btn primary', href: '#/orders/new', onclick: () => { sessionStorage.setItem('fw:new-order-customer', JSON.stringify(c)); } }, svg(ICONS.plus), 'New order') : null,
+      can('orders.create') ? h('a', { class: 'btn primary', href: '#/orders/new', onclick: () => { sessionStorage.setItem('ew:new-order-customer', JSON.stringify(c)); } }, svg(ICONS.plus), 'New order') : null,
       can('customers.edit') ? h('button', { onclick: async () => { if (await customerModal(c)) detail({ id }, el); } }, 'Edit') : null),
     h('div', { class: 'grid split' },
       card(`Orders (${c.orders})`, table([
@@ -123,8 +123,8 @@ export function customerPicker(onPick, { autofocus } = {}) {
     if (e.key === 'ArrowUp') { at = Math.max(0, at - 1); draw(); e.preventDefault(); }
     if (e.key === 'Enter' && rows[at]) { e.preventDefault(); pick(rows[at]); }
   });
-  const preset = sessionStorage.getItem('fw:new-order-customer');
-  if (preset) { sessionStorage.removeItem('fw:new-order-customer'); setTimeout(() => onPick(JSON.parse(preset)), 0); }
+  const preset = sessionStorage.getItem('ew:new-order-customer');
+  if (preset) { sessionStorage.removeItem('ew:new-order-customer'); setTimeout(() => onPick(JSON.parse(preset)), 0); }
   if (autofocus) setTimeout(() => input.focus(), 50);
   return h('div', { class: 'picker' }, input, menu);
 }

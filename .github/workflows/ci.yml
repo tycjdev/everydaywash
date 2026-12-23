@@ -6,7 +6,7 @@ jobs:
     services:
       postgres:
         image: postgres:16
-        env: { POSTGRES_USER: foldwell, POSTGRES_PASSWORD: foldwell, POSTGRES_DB: foldwell_test }
+        env: { POSTGRES_USER: everydaywash, POSTGRES_PASSWORD: everydaywash, POSTGRES_DB: everydaywash_test }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
@@ -21,9 +21,9 @@ jobs:
       - name: Browser walk-through against a demo server
         run: |
           cd backend
-          export FOLDWELL_DATABASE_URL=postgresql+psycopg://foldwell:foldwell@localhost:5432/foldwell_test
-          alembic downgrade base && alembic upgrade head && python -m foldwell.demo
-          FOLDWELL_STATIC_DIR=../frontend FOLDWELL_SMTP_URL=log:// FOLDWELL_SMS_PROVIDER=log uvicorn foldwell.main:app --port 8080 &
+          export EVERYDAYWASH_DATABASE_URL=postgresql+psycopg://everydaywash:everydaywash@localhost:5432/everydaywash_test
+          alembic downgrade base && alembic upgrade head && python -m everydaywash.demo
+          EVERYDAYWASH_STATIC_DIR=../frontend EVERYDAYWASH_SMTP_URL=log:// EVERYDAYWASH_SMS_PROVIDER=log uvicorn everydaywash.main:app --port 8080 &
           sleep 3
           cd ../tests-e2e && npm install jsdom@26 esbuild
           npx esbuild ../frontend/js/public/main.js --bundle --format=iife --outfile=public.bundle.js

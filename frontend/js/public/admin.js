@@ -11,7 +11,7 @@ let section = 'shops';
 
 export async function show() {
   const token = site.token;
-  document.title = 'Platform admin · Foldwell';
+  document.title = 'Platform admin · EverydayWash';
   const s = await papi.get('/session');
   papi.setCsrf(s.csrf);
   if (!s.user) return signIn();
@@ -19,7 +19,7 @@ export async function show() {
   const nav = h('div', { class: 'seg' }, [['shops', 'Shops'], ['plans', 'Plans'], ['reviews', 'Reported reviews']].map(([k, label]) =>
     h('button', { class: k === section ? 'on' : '', onclick: () => { section = k; show(); } }, label)));
   layout(token, 'admin', h('div', { class: 'page' },
-    h('div', { class: 'page-head' }, h('div', { class: 'titles' }, h('h1', 'Foldwell platform'),
+    h('div', { class: 'page-head' }, h('div', { class: 'titles' }, h('h1', 'EverydayWash platform'),
       h('div', { class: 'sub' }, `Signed in as ${s.user.name} · `, h('a', { href: '#', onclick: async (e) => {
         e.preventDefault(); await papi.post('/logout'); show();
       } }, 'Sign out'))), nav),

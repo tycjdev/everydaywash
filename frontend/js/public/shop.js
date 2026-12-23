@@ -10,7 +10,7 @@ export async function show([shopSlug, branchSlug]) {
   const token = site.token;
   const d = await api.get(`/shops/${shopSlug}${branchSlug ? '/' + branchSlug : ''}`);
   const { shop, branch } = d;
-  document.title = `${shop.name}${branch.name !== shop.name ? ' · ' + branch.name : ''} · Foldwell`;
+  document.title = `${shop.name}${branch.name !== shop.name ? ' · ' + branch.name : ''} · EverydayWash`;
   const f = formatter({ locale: shop.locale, currency: shop.currency, timezone: branch.timezone, decimals: shop.currency_decimals });
   const ol = openLabel(branch.open, f);
   document.documentElement.style.setProperty('--accent', shop.color);
@@ -29,7 +29,7 @@ export async function show([shopSlug, branchSlug]) {
 
   const head = h('div', { class: 'shop-head' },
     h('div',
-      h('h1', shop.name, shop.verified ? h('span', { class: 'badge ok', style: { marginLeft: '10px', verticalAlign: 'middle' }, title: 'Checked by the Foldwell team' }, svg(ICONS.check), 'Verified') : null),
+      h('h1', shop.name, shop.verified ? h('span', { class: 'badge ok', style: { marginLeft: '10px', verticalAlign: 'middle' }, title: 'Checked by the EverydayWash team' }, svg(ICONS.check), 'Verified') : null),
       branch.name !== shop.name ? h('div', { style: { fontWeight: 600, marginTop: '2px' } }, branch.name) : null,
       h('div', { class: 'where' }, branch.address, branch.country ? ` · ${countryName(branch.country)}` : ''),
       h('div', { style: { marginTop: '6px' } }, h('i', { class: `open-dot ${ol.cls}` }), h('b', ol.text),

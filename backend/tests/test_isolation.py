@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 
-from foldwell.db import SessionLocal, scope
-from foldwell.models import Customer
+from everydaywash.db import SessionLocal, scope
+from everydaywash.models import Customer
 from tests.conftest import Client, add_user, branch_id, customer, order, owner_engine, set_price, sign_in, signup
 
 SHOP_TABLES_SQL = """
@@ -38,13 +38,13 @@ def test_every_shop_table_has_forced_row_level_security():
     missing = [name for name, on, forced in rows if not (on and forced)]
     assert not missing, f"tables without forced RLS: {missing}"
     with owner_engine.connect() as c:
-        role = c.execute(text("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'foldwell_app'")).one()
+        role = c.execute(text("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'everydaywash_app'")).one()
     assert role == (False, False)
 
 
 def test_app_connections_run_as_the_restricted_role():
     with SessionLocal() as db:
-        assert db.scalar(text("SELECT current_user")) == "foldwell_app"
+        assert db.scalar(text("SELECT current_user")) == "everydaywash_app"
 
 
 def test_api_cannot_reach_another_shops_records():
@@ -78,10 +78,10 @@ def test_a_session_only_works_at_its_own_shop():
     # Alpha's browser has no Bravo cookie, so it is signed out at Bravo
     assert a.get("/api/s/bravo/orders").status_code == 401
     # even a stolen Alpha cookie sent under Bravo's cookie name is refused
-    alpha_token = next(v for k, v in a.c.cookies.items() if k.startswith("fw_s"))
+    alpha_token = next(v for k, v in a.c.cookies.items() if k.startswith("ew_s"))
     thief = Client()
     bravo_id = b.ok("get", "/api/s/bravo/session")["shop"]["id"]
-    thief.c.cookies.set(f"fw_s{bravo_id}", alpha_token)
+    thief.c.cookies.set(f"ew_s{bravo_id}", alpha_token)
     assert thief.get("/api/s/bravo/orders").status_code == 401
     # the same email can have separate accounts at two shops
     add_user(a, "alpha", "staff", email="sam@example.com")

@@ -1,9 +1,9 @@
-# Foldwell feature checklist
+# EverydayWash feature checklist
 
-Foldwell is a multi-tenant platform for laundry shops: each shop signs up and runs its own private account,
-and the public home page is a map of every approved laundromat. This checklist compares Foldwell with what
+EverydayWash is a multi-tenant platform for laundry shops: each shop signs up and runs its own private account,
+and the public home page is a map of every approved laundromat. This checklist compares EverydayWash with what
 established laundry and dry-cleaning software offers (CleanCloud, Curbside Laundries, Starchup, Enhance POS,
-SMRT, Laundroworks and similar), and says what Foldwell covers.
+SMRT, Laundroworks and similar), and says what EverydayWash covers.
 
 ● built and tested · ◐ partly · ✕ not built, with the reason
 
@@ -13,10 +13,10 @@ SMRT, Laundroworks and similar), and says what Foldwell covers.
 |---|---|---|
 | Shop sign-up that creates a private account (tenant) | ● | Shop name, web address (slug), country, currency, time zone, owner account, first branch with a map pin |
 | Tenant isolation on every query | ● | Postgres row-level security on every shop table (40 tables), forced for the app's database role; tests walk every table |
-| Management app per shop under its own path, subdomain or custom domain | ● | `/s/<shop>/`; `<shop>.your-domain` with `FOLDWELL_BASE_DOMAIN`; the shop's own domain by CNAME, with a check endpoint for on-demand certificates |
+| Management app per shop under its own path, subdomain or custom domain | ● | `/s/<shop>/`; `<shop>.your-domain` with `EVERYDAYWASH_BASE_DOMAIN`; the shop's own domain by CNAME, with a check endpoint for on-demand certificates |
 | Platform admin: approve, verify, suspend shops; moderate reported reviews | ● | Only approved, active shops appear on the public map |
 | Plans, free trials and limits (branches, staff) | ● | Default plan and trial for new shops; limits enforced; trial and payment-due banners |
-| Charging shops for their plan automatically | ✕ | The platform records "paid up to"; invoicing shops is done outside Foldwell (by invoice or the platform's own card processor) |
+| Charging shops for their plan automatically | ✕ | The platform records "paid up to"; invoicing shops is done outside EverydayWash (by invoice or the platform's own card processor) |
 | Any country: currency, tax, date, number and phone formats per shop | ● | ISO 4217 currencies with their decimals, locale-based dates and numbers, phone numbers stored in E.164 |
 | Multiple branches per shop | ● | Each branch has its own pin, hours, services and public page |
 | Email check for new shops, password reset by email (staff and platform admins) | ● | One-time links, hashed, expiring; reset ends every session |

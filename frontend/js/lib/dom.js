@@ -173,7 +173,7 @@ export function chips(options, selected, onChange, { multi = true } = {}) {
 
 export const ICONS = {
   // One strip of cloth, turned over at the corner, makes the F.
-  logo: '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="#7d2450"/><path d="M8 5.700h18l-3.800 6.300h-7.900z" fill="#fff"/><path d="M8 5.700v20.700h6.300V12z" fill="#ffc48a"/><path d="M14.300 14.700h8.700l-3.600 6h-5.100z" fill="#fff"/></svg>',
+  logo: '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="#7d2450"/><circle cx="16" cy="16" r="10.4" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="14.6" r="4.1" fill="#ffc48a"/><path d="M8.750 17.500c2.400-1.900 4.850-1.900 7.250 0s4.850 1.900 7.250 0A7.400 7.400 0 0 1 8.750 17.500z" fill="#fff"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><path d="M8 18.5h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-6H16"/></svg>',
   invoice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14 3v5h5M9.5 12.5h6M9.5 16h6"/></svg>',

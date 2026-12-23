@@ -4,7 +4,7 @@
 // unsubscribe pages. Runs against a server with the demo data loaded.
 import { $, $$, browser, byText, click, ctx, field, ok, problems, setVal, sleep, submit, text, waitFor, waitText } from './harness.mjs';
 
-const SHOP = '/s/bubble-lane/';
+const SHOP = '/s/tycjdev/';
 const go = async (w, path, wait) => {
   w.location.hash = '#/' + path;
   w.dispatchEvent(new w.HashChangeEvent('hashchange'));
@@ -34,15 +34,15 @@ try {
   click(w, 'button', 'New customer');
   await waitFor(w, () => modalEl(w), 'customer dialog');
   setVal(w, inModal(w, 'Name'), `Promo Tester ${run}`);
-  setVal(w, inModal(w, 'Phone'), `0917 ${String(run).padStart(5, '0').slice(0, 3)} ${String(run).padStart(5, '0').slice(3)}9`);
+  setVal(w, inModal(w, 'Phone'), `206 3${String(run).padStart(5, '0')}9`);
   modalBtn(w, 'Add customer');
   await waitFor(w, () => !modalEl(w) && text(w).includes(`Promo Tester ${run}`), 'new customer picked');
   click(w, '.tile', 'Wash & fold');
-  setVal(w, await waitFor(w, () => $(w, 'table.lines input.qty'), 'line'), '5');
-  await waitText(w, '₱325.00');
+  setVal(w, await waitFor(w, () => $(w, 'table.lines input.qty'), 'line'), '12');
+  await waitText(w, '$24.00');
   setVal(w, field(w, 'Promo code'), 'welcome10');
   await waitText(w, 'Promo WELCOME10');
-  ok(text(w).includes('− ₱32.50') && text(w).includes('₱292.50'), 'WELCOME10 takes 10% off: ₱292.50');
+  ok(text(w).includes('− $2.40') && text(w).includes('$23.84'), 'WELCOME10 takes 10% off: $23.84 with tax');
   click(w, 'button', 'Create order');
   await waitFor(w, () => /#\/orders\/\d+$/.test(w.location.hash) && text(w).includes('Bags and tags'), 'order page');
   const orderId = Number(w.location.hash.split('/').pop());
@@ -68,7 +68,7 @@ try {
   await waitFor(w, () => modalEl(w), 'partner dialog');
   modalBtn(w, 'Send out');
   await waitFor(w, () => text(w).includes('Back from partner'), 'at partner');
-  ok(content(w).includes('Metro Dry Cleaning Plant'), 'shirts are at the dry-cleaning plant');
+  ok(content(w).includes('Capital Cleaners Plant'), 'shirts are at the dry-cleaning plant');
   click(w, 'button', 'Back from partner');
   await waitText(w, 'Send to a partner');
   ok(true, 'and back again');
@@ -83,8 +83,8 @@ try {
   click(w, 'button', 'Sell package');
   await waitFor(w, () => modalEl(w), 'sell dialog');
   modalBtn(w, 'Sell');
-  await waitFor(w, () => content(w).includes('10 kg wash & fold bundle') && content(w).includes('Left'), 'package on the wallet');
-  ok(content(w).includes(`Promo Tester ${run}`), 'sold a 10 kg bundle to the customer; it shows on their wallet');
+  await waitFor(w, () => content(w).includes('50 lb wash & fold bundle') && content(w).includes('Left'), 'package on the wallet');
+  ok(content(w).includes(`Promo Tester ${run}`), 'sold a 50 lb bundle to the customer; it shows on their wallet');
   ok(content(w).includes('Loyalty points'), 'loyalty points shown');
 
   ctx.step = 'machines';
@@ -93,7 +93,7 @@ try {
   const startBtn = $$(w, '.machine').find((m) => m.textContent.includes('Washer W1')).querySelector('button.primary');
   startBtn.click();
   await waitFor(w, () => modalEl(w), 'start dialog');
-  setVal(w, inModal(w, 'Order'), `BL-${orderId > 0 ? '' : ''}`);
+  setVal(w, inModal(w, 'Order'), `TY-${orderId > 0 ? '' : ''}`);
   setVal(w, inModal(w, 'Order'), '');
   setVal(w, inModal(w, 'Cycle'), 'Warm 40');
   modalBtn(w, 'Start');
@@ -123,12 +123,12 @@ try {
   ok(true, 'recording a delivery takes the supply off the low list');
 
   ctx.step = 'public booking';
-  const pb = await browser('/l/bubble-lane', './public.bundle.js');
+  const pb = await browser('/l/tycjdev', './public.bundle.js');
   await waitText(pb, 'Book a pickup');
   ok($$(pb, '.stars').length > 2 && text(pb).includes('reviews'), 'shop page shows the rating and reviews');
   setVal(pb, field(pb, 'Your name'), 'Walk Tester');
-  setVal(pb, field(pb, 'Phone'), '0917 555 0321');
-  setVal(pb, field(pb, 'Pickup address'), '5 Test Street, Makati');
+  setVal(pb, field(pb, 'Phone'), '206 555 0321');
+  setVal(pb, field(pb, 'Pickup address'), '5 Test Street, Seattle');
   setVal(pb, field(pb, 'Notes'), 'Two bags, gate code 1234');
   submit(pb, byText(pb, 'button', 'Ask for a pickup').closest('form'));
   await waitText(pb, 'will confirm your pickup');
@@ -180,7 +180,7 @@ try {
 
   ctx.step = 'reports';
   await go(w, 'reports', 'Money in');
-  ok(/₱[\d,]+\.\d\d/.test(content(w)), 'report figures in pesos');
+  ok(/\$[\d,]+\.\d\d/.test(content(w)), 'report figures in dollars');
   setVal(w, field(w, 'Group by'), 'method');
   await waitFor(w, () => content(w).includes('Sales by payment method'), 'sales by method');
   ok(content(w).includes('Cash') && content(w).includes('All orders (CSV)'), 'sales by payment method, with CSV downloads');
@@ -214,9 +214,9 @@ try {
   ok($$(w, '#content .stars').length >= 5, 'reviews listed with stars');
   click(w, 'button', 'Reply');
   await waitFor(w, () => modalEl(w), 'reply dialog');
-  setVal(w, inModal(w, 'Your reply'), 'Salamat po!');
+  setVal(w, inModal(w, 'Your reply'), 'Thank you, see you soon!');
   modalBtn(w, 'Save');
-  await waitText(w, 'Salamat po!');
+  await waitText(w, 'Thank you, see you soon!');
   ok(true, 'the shop replied to a review');
 
   ctx.step = 'settings';
@@ -254,7 +254,11 @@ try {
   ctx.step = 'driver';
   w = await browser(SHOP, './app.bundle.js');
   await signIn(w, 'Driver');
-  await go(w, 'my-route', 'My route');
+  await waitText(w, 'My route');
+  ok(!byText(w, '.nav a', 'Orders') && !byText(w, '.nav a', 'Customers') && !byText(w, '.nav a', 'Cash-up'), 'a driver starts on their route and has no orders, customers or cash-up pages');
+  const jar = { headers: { cookie: Object.entries(w.__jar).map(([k, v]) => `${k}=${v}`).join('; ') } };
+  ok((await fetch(`${process.env.BASE || 'http://localhost:8080'}/api/s/tycjdev/customers`, jar)).status === 403, 'and the server refuses them the customer list');
+  await waitFor(w, () => $(w, '.stop.big'), 'stops');
   ok($$(w, '.stop.big').length >= 4, 'the driver sees today’s stops');
   click(w, 'button', 'Done');
   await waitFor(w, () => modalEl(w), 'done dialog');
@@ -267,19 +271,19 @@ try {
   await waitFor(w, () => $(w, '.demo button'), 'sign-in form');
   click(w, 'a', 'Forgot your password?');
   await waitText(w, 'Email me a link');
-  setVal(w, field(w, 'Your email'), 'counter@bubblelane.demo');
+  setVal(w, field(w, 'Your email'), 'counter@tycjdev.demo');
   submit(w);
   await waitText(w, 'a reset link is on its way');
   ok(true, 'forgot password sends a link (without saying whether the email exists)');
 
   ctx.step = 'public page';
-  const p = await browser('/l/bubble-lane', './public.bundle.js');
-  await waitText(p, 'Salamat po!');
+  const p = await browser('/l/tycjdev', './public.bundle.js');
+  await waitText(p, 'Thank you, see you soon!');
   ok(true, 'the shop’s reply shows under the review on its public page');
 
   ctx.step = 'review from tracking';
   const t = await browser(new URL(trackHref, 'http://x').pathname, './public.bundle.js');
-  await waitText(t, 'How did Bubble Lane Laundry do?');
+  await waitText(t, 'How did TYCJdev Laundry do?');
   $$(t, '.star-pick .star')[4].click();
   setVal(t, field(t, 'Your review'), 'Folded better than I do it myself.');
   submit(t, byText(t, 'button', 'Post review').closest('form'));
@@ -296,10 +300,10 @@ try {
   ctx.step = 'admin';
   const a = await browser('/admin', './public.bundle.js');
   await waitFor(a, () => $(a, 'input[type=email]'), 'admin sign-in');
-  setVal(a, $(a, 'input[type=email]'), 'admin@foldwell.demo');
+  setVal(a, $(a, 'input[type=email]'), 'admin@everydaywash.demo');
   setVal(a, $(a, 'input[type=password]'), 'Demo-laundry-1');
   submit(a);
-  await waitText(a, 'Foldwell platform');
+  await waitText(a, 'EverydayWash platform');
   click(a, '.seg button', 'Plans');
   await waitText(a, 'Starter');
   ok(text(a).includes('Pro') && text(a).includes('Default'), 'plans listed with the default');

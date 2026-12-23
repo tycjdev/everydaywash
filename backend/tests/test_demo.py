@@ -1,4 +1,4 @@
-from foldwell.demo import ADMIN_EMAIL, PASSWORD, load
+from everydaywash.demo import ADMIN_EMAIL, PASSWORD, load
 from tests.conftest import Client, sign_in
 
 

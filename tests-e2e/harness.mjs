@@ -1,4 +1,4 @@
-// A simulated browser (jsdom) that runs the real page code against a live Foldwell server.
+// A simulated browser (jsdom) that runs the real page code against a live EverydayWash server.
 import { JSDOM, VirtualConsole } from 'jsdom';
 import fs from 'node:fs';
 

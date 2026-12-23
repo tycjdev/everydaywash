@@ -7,7 +7,7 @@ Create Date: 2026-12-23 12:35:31.710267
 from alembic import op
 import sqlalchemy as sa
 
-from foldwell.config import get_settings
+from everydaywash.config import get_settings
 
 
 revision = '0002'
@@ -310,8 +310,8 @@ def secure() -> None:
     for t in NEW_SHOP_TABLES:
         op.execute(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY")
-        op.execute(f"CREATE POLICY shop_isolation ON {t} USING (tenant_id = fw_tenant() OR fw_all()) "
-                   f"WITH CHECK (tenant_id = fw_tenant() OR fw_all())")
+        op.execute(f"CREATE POLICY shop_isolation ON {t} USING (tenant_id = ew_tenant() OR ew_all()) "
+                   f"WITH CHECK (tenant_id = ew_tenant() OR ew_all())")
     # existing lines keep the tax rate their order was priced with
     op.execute("UPDATE order_lines l SET tax_rate = o.tax_rate FROM orders o WHERE l.order_id = o.id AND l.taxable")
     op.execute("UPDATE customers SET unsubscribe_token = substr(md5(random()::text || id::text), 1, 24) WHERE unsubscribe_token IS NULL")

@@ -21,6 +21,8 @@ footer.site { color: var(--ink-3); font-size: 12.5px; text-align: center; paddin
 .explore .searchrow .grow { position: relative; }
 .explore .searchrow .grow > svg { position: absolute; left: 10px; top: 50%; margin-top: -8px; width: 16px; height: 16px; color: var(--ink-3); }
 .explore .searchrow input { padding-left: 32px; }
+.explore .near { width: 100%; justify-content: center; background: var(--brand); border-color: var(--brand); color: #fff; min-height: 42px; font-weight: 600; }
+.explore .near:hover { background: var(--brand-2); }
 .explore .toggles { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
 .explore .count { padding: 8px 16px; font-size: 12.5px; color: var(--ink-3); border-bottom: 1px solid var(--line-2); display: flex; gap: 8px; align-items: center; }
 .explore .results { overflow-y: auto; flex: 1; }

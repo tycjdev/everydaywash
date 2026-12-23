@@ -1,5 +1,5 @@
-/* Foldwell: shared styles for the public site and the shop app.
-   Foldwell's own colour is mulberry with a warm apricot fold. Inside a shop, --accent is that shop's colour, so the
+/* EverydayWash: shared styles for the public site and the shop app.
+   EverydayWash's own colour is mulberry with a sunrise apricot. Inside a shop, --accent is that shop's colour, so the
    frame around it stays white and quiet. --brand never changes. */
 @font-face { font-family: Poppins; font-weight: 500; font-display: swap; src: url(../fonts/poppins-500.woff2) format("woff2"); }
 @font-face { font-family: Poppins; font-weight: 600; font-display: swap; src: url(../fonts/poppins-600.woff2) format("woff2"); }
@@ -15,7 +15,7 @@
 :root {
   --brand: #7d2450;
   --brand-2: #64193e;
-  --fold: #ffc48a;
+  --sun: #ffc48a;
   --bg: #f8f5f6;
   --panel: #ffffff;
   --tint: #fbf8f9;
@@ -212,10 +212,10 @@ table.lines .del { color: var(--ink-3); }
 
 /* ---------- sign-in ---------- */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #fff; }
-.auth .fold { background: var(--brand); position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 48px; color: #fff; }
-.auth .fold > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.auth .fold h2 { position: relative; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.18; letter-spacing: -.02em; max-width: 12em; }
-.auth .fold p { position: relative; margin: 12px 0 0; font-size: 15.5px; max-width: 34em; color: #f6dfe9; }
+.auth .art { background: var(--brand); position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 48px; color: #fff; }
+.auth .art > svg { position: absolute; left: 50%; top: 42%; width: min(74%, 62vh); transform: translate(-50%, -50%); }
+.auth .art h2 { position: relative; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.18; letter-spacing: -.02em; max-width: 12em; text-wrap: balance; }
+.auth .art p { position: relative; margin: 12px 0 0; font-size: 15.5px; max-width: 34em; color: #f6dfe9; }
 .auth .box { width: min(400px, 100%); margin: auto; padding: 32px 24px; }
 .auth .brand { color: var(--ink); padding: 0 0 24px; font-size: 19px; }
 .auth .brand svg { width: 42px; height: 42px; }
@@ -240,7 +240,7 @@ table.lines .del { color: var(--ink-3); }
   .card { box-shadow: none; }
 }
 
-/* ---------- Foldwell additions ---------- */
+/* ---------- EverydayWash additions ---------- */
 .badge.s-received { background: #eef1f6; color: #3d4b63; }
 .badge.s-washing { background: #e0efff; color: #1d4ed8; }
 .badge.s-drying { background: #fff1d6; color: #9a5b00; }
@@ -265,11 +265,11 @@ table.hours tr.today th, table.hours tr.today td { font-weight: 700; color: var(
 .picker-map { height: 300px; border-radius: 8px; border: 1px solid var(--line); background: var(--line-2); }
 .geo-results { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; max-height: 200px; overflow-y: auto; background: #fff; }
 .geo-results button { border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; text-align: left; white-space: normal; font-weight: 400; justify-content: flex-start; }
-.fw-pin { background: none; border: 0; }
-.fw-pin svg { filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
-.fw-pin .pin-label { position: absolute; left: 0; right: 0; top: 7px; text-align: center; font: 600 11px/14px var(--sans); color: var(--ink); }
-.fw-pin.active { z-index: 1000 !important; }
-.fw-me .me-dot { display: block; width: 18px; height: 18px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(37,99,235,.2); }
+.ew-pin { background: none; border: 0; }
+.ew-pin svg { filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+.ew-pin .pin-label { position: absolute; left: 0; right: 0; top: 7px; text-align: center; font: 600 11px/14px var(--sans); color: var(--ink); }
+.ew-pin.active { z-index: 1000 !important; }
+.ew-me .me-dot { display: block; width: 18px; height: 18px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(37,99,235,.2); }
 .ok-text { color: var(--ok); }
 .bad-text { color: var(--bad); }
 .steps { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -369,10 +369,10 @@ table.hours tr.today th, table.hours tr.today td { font-weight: 700; color: var(
   .toast { max-width: none; }
 
   .auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .auth .fold { min-height: 132px; padding: 20px; }
-  .auth .fold > svg { left: auto; width: 46%; }
-  .auth .fold p { display: none; }
-  .auth .fold h2 { font-size: 21px; max-width: 9em; }
+  .auth .art { min-height: 132px; padding: 20px; }
+  .auth .art > svg { left: auto; right: 16px; top: 50%; width: 104px; transform: translateY(-50%); }
+  .auth .art p { display: none; }
+  .auth .art h2 { font-size: 21px; max-width: 9em; }
   .auth .box { margin: 0 auto; padding: 28px 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
