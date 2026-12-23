@@ -42,6 +42,7 @@ def fresh_db(migrated):
     s = get_settings()
     s.auto_approve = False
     s.smtp_url, s.sms_provider, s.stripe_secret_key, s.stripe_webhook_secret = "memory://", "memory", "", ""
+    s.billing, s.paddle_api_key, s.paddle_client_token, s.paddle_webhook_secret = "off", "", "", ""
     notify.SENT.clear()
     yield
 

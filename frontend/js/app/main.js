@@ -12,6 +12,7 @@ import * as floor from './floor.js';
 import * as money from './money.js';
 import * as reports from './reports.js';
 import * as messages from './messages.js';
+import * as billing from './billing.js';
 
 const root = document.getElementById('root');
 watchTables(root);
@@ -32,6 +33,7 @@ const ROUTES = [
   ['people', shop.people],
   ['settings', shop.settings],
   ['audit', shop.audit],
+  ['billing', billing.show],
   ['account', shop.account],
   ['pickups', delivery.board],
   ['repeating', delivery.repeating],
@@ -65,7 +67,7 @@ const NAV = [
   { group: 'Customers', items: [['messages', 'Messages', 'mail', 'messages.manage'], ['campaigns', 'Campaigns', 'megaphone', 'messages.manage'],
     ['reviews', 'Reviews', 'star', 'orders.view']] },
   { group: 'Shop', items: [['branches', 'Branches', 'store', 'orders.view'], ['people', 'People', 'user', 'people.manage'], ['hours', 'Staff hours', 'calendar', 'people.manage'],
-    ['settings', 'Settings', 'gear', 'settings.edit'], ['audit', 'Audit log', 'audit', 'audit.view']] },
+    ['settings', 'Settings', 'gear', 'settings.edit'], ['billing', 'Billing', 'card', 'settings.edit'], ['audit', 'Audit log', 'audit', 'audit.view']] },
 ];
 
 function match(path) {
@@ -217,9 +219,16 @@ async function route() {
 
 function billingBanner() {
   const b = app.billing;
-  if (!b || !can('settings.edit')) return null;
-  if (b.state === 'trial' && b.days_left <= 7) return alertBox('warn', `Your free trial of the ${b.plan.name} plan ends in ${b.days_left} days. `, h('a', { href: '#/settings' }, 'See your plan'));
-  if (b.state === 'overdue') return alertBox('warn', `Your ${b.plan.name} plan is due for payment. The platform team will be in touch, or `, h('a', { href: '#/settings' }, 'see your plan'), '.');
+  if (!b?.plan) return null;
+  if (b.orders_paused && can('orders.create')) {
+    return alertBox('bad', 'New orders are paused because this shop’s plan isn’t paid. ',
+      can('settings.edit') ? h('a', { href: '#/billing' }, 'Fix it in Billing') : 'Please tell the owner.');
+  }
+  if (!can('settings.edit')) return null;
+  const link = (label) => h('a', { href: '#/billing' }, label);
+  if (b.state === 'trial' && b.days_left <= 7) return alertBox('warn', `Your free trial of ${b.plan.name} ends in ${b.days_left} day${b.days_left === 1 ? '' : 's'}. `, link('Choose how to continue'));
+  if (b.state === 'past_due') return alertBox('warn', 'Your last payment didn’t go through. ', link('Update your card'));
+  if (b.state === 'overdue') return alertBox('warn', `Your ${b.plan.name} plan needs payment${b.pauses_on ? `. New orders pause on ${app.f.date(b.pauses_on)}` : ''}. `, link('Open Billing'));
   return null;
 }
 

@@ -74,6 +74,35 @@ class Plan(Base):
     trial_days: Mapped[int] = mapped_column(Integer, default=30)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    paddle_price_id: Mapped[str | None] = mapped_column(String(40))  # pri_…; without it the plan can't be paid online
+
+
+class Subscription(Base):
+    """A shop's paid subscription, as Paddle last described it. One per shop."""
+
+    __tablename__ = "subscriptions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), unique=True)
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("plans.id", ondelete="SET NULL"))
+    paddle_id: Mapped[str] = mapped_column(String(40), unique=True)
+    customer_id: Mapped[str | None] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(12))  # active, trialing, past_due, paused, canceled
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # Paddle's time, to ignore late messages
+
+
+class PlanCheckout(Base):
+    """A checkout this app started, so a payment can be matched to its shop without trusting the browser."""
+
+    __tablename__ = "plan_checkouts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"))
+    transaction_id: Mapped[str] = mapped_column(String(40), unique=True)
+    subscription_id: Mapped[str | None] = mapped_column(String(40), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class AuthToken(Base):
@@ -124,6 +153,7 @@ class Tenant(Stamps, Base):
     plan_id: Mapped[int | None] = mapped_column(ForeignKey("plans.id", ondelete="SET NULL"))
     trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     paid_until: Mapped[date | None] = mapped_column(Date)
+    billing_notice: Mapped[str | None] = mapped_column(String(40))  # the last payment reminder sent, so it goes once
     stripe_account_id: Mapped[str | None] = mapped_column(String(60))  # Stripe Connect account for online payments
     loyalty_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     loyalty_spend_per_point: Mapped[Decimal] = mapped_column(MONEY, default=1)  # spend this much to earn 1 point

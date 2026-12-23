@@ -13,6 +13,7 @@ from sqlalchemy import select
 from everydaywash import notify
 from everydaywash.db import SessionLocal, platform_session, scope
 from everydaywash.models import Notification, Order, Tenant
+from everydaywash.platform_billing import remind_owner
 
 log = logging.getLogger("everydaywash.worker")
 
@@ -39,7 +40,7 @@ def remind(db, t: Tenant) -> int:
 def hourly() -> dict:
     from everydaywash.routes.delivery import generate
 
-    done = {"reminders": 0, "pickups": 0}
+    done = {"reminders": 0, "pickups": 0, "payment_reminders": 0}
     with platform_session() as db:
         shops = db.scalars(select(Tenant.id).where(Tenant.status == "active")).all()
     for tid in shops:
@@ -50,6 +51,7 @@ def hourly() -> dict:
                 done["reminders"] += remind(db, t)
                 done["pickups"] += generate(db, t)
                 db.commit()
+                done["payment_reminders"] += remind_owner(db, t)
             except Exception:
                 db.rollback()
                 log.exception("Hourly jobs failed for shop %s", t.slug)

@@ -251,7 +251,7 @@ function domainCard(cfg) {
 async function planCard() {
   const b = await api.get('/billing').catch(() => null);
   if (!b) return null;
-  const STATE = { free: ['Free', 'ok'], trial: ['Free trial', 'info'], paid: ['Paid', 'ok'], overdue: ['Payment due', 'warn'] };
+  const STATE = { free: ['Free', 'ok'], trial: ['Free trial', 'info'], paid: ['Paid', 'ok'], past_due: ['Card declined', 'warn'], overdue: ['Payment due', 'warn'] };
   const resend = h('button', { class: 'small' }, 'Send the check again');
   resend.addEventListener('click', () => busy(resend, async () => {
     const r = await api.post('/auth/verify-email');
@@ -261,6 +261,7 @@ async function planCard() {
     h('dt', 'Plan'), h('dd', b.plan ? `${b.plan.name}${b.plan.price ? ` · ${new Intl.NumberFormat(app.f.locale, { style: 'currency', currency: b.plan.currency }).format(b.plan.price)} a ${b.plan.interval}` : ''}` : 'None'),
     h('dt', 'Status'), h('dd', badge(...STATE[b.state]), b.days_left != null ? ` ${b.days_left} days left` : ''),
     b.plan ? [h('dt', 'Includes'), h('dd', `${b.plan.max_branches ?? 'Any number of'} branches, ${b.plan.max_staff ?? 'any number of'} staff accounts`)] : null,
+    h('dt', ''), h('dd', h('a', { href: '#/billing' }, 'Change plan or pay')),
     h('dt', 'Contact email'), h('dd', b.email_verified ? badge('Confirmed', 'ok') : h('span', badge('Not confirmed yet', 'warn'), ' ', resend))));
 }
 

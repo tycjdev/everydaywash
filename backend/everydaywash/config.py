@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     # Online card payments through Stripe Connect: each shop is paid into its own connected Stripe account.
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
+    # Shops paying for their plan: off, test (a pretend checkout, no money), sandbox or live (Paddle). See the README.
+    billing: str = "off"
+    paddle_api_key: str = ""
+    paddle_client_token: str = ""  # public; Paddle's checkout needs it in the browser
+    paddle_webhook_secret: str = ""
     admin_email: str = ""  # with admin_password: create this platform admin at start-up if missing
     admin_password: str = ""
 

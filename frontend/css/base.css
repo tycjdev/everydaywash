@@ -211,6 +211,18 @@ table.lines .del { color: var(--ink-3); }
 .modal .ft { padding: 12px 20px; border-top: 1px solid var(--line-2); display: flex; gap: 8px; justify-content: flex-end; }
 .loading { padding: 40px; text-align: center; color: var(--ink-3); }
 
+/* ---------- plans (public page and billing) ---------- */
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+.plan-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.plan-card.pick { border: 2px solid var(--brand); padding: 21px; }
+.plan-card h3 { font-size: 17px; display: flex; gap: 8px; align-items: center; }
+.plan-card .price { font: 600 30px/1.1 var(--head); letter-spacing: -.02em; }
+.plan-card .price small { font: 400 14px var(--sans); color: var(--ink-3); letter-spacing: 0; }
+.plan-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; align-content: start; flex: 1; }
+.plan-card li { display: flex; gap: 8px; }
+.plan-card li svg { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--brand); }
+.plan-card .btn, .plan-card button { justify-content: center; width: 100%; }
+
 /* ---------- sign-in ---------- */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #fff; }
 .auth .art { background: linear-gradient(170deg, var(--aqua) 30%, #d3f3dd); position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 48px; color: var(--ink); }

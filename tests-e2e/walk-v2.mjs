@@ -297,6 +297,32 @@ try {
   await waitText(u, 'won’t get offers');
   ok(true, 'one click unsubscribes from marketing');
 
+  ctx.step = 'billing';
+  const b = await browser('/s/rinse-repeat/', './app.bundle.js');
+  await waitText(b, 'Staff sign-in');
+  click(b, '.demo button', 'Owner');
+  await waitText(b, 'free trial of Starter ends in 5 days');
+  ok(true, 'the owner is told the trial is ending');
+  await go(b, 'billing', 'Payments are in test mode');
+  click(b, 'button', 'Subscribe to Starter');
+  await waitText(b, 'no card is asked for');
+  click(b, 'button', 'Pretend to pay');
+  await waitText(b, 'Renews on');
+  ok(!text(b).includes('ends in 5 days'), 'after subscribing, the reminder is gone');
+  click(b, 'button', 'Switch to Pro');
+  await waitText(b, 'You pay $50 now');
+  click(b, '.modal button', 'Switch to Pro');
+  await waitText(b, 'on Pro now');
+  ok(true, 'an upgrade says what it costs now, then switches');
+  await waitFor(b, () => byText(b, 'button', 'Cancel subscription'), 'cancel button');
+  click(b, 'button', 'Cancel subscription');
+  await waitText(b, 'won’t be charged again');
+  click(b, '.modal button', 'Cancel subscription');
+  await waitText(b, 'You keep Pro until');
+  click(b, 'button', 'Keep my subscription');
+  await waitText(b, 'Renews on');
+  ok(true, 'cancelling keeps the plan to the end, and can be undone');
+
   ctx.step = 'admin';
   const a = await browser('/admin', './public.bundle.js');
   await waitFor(a, () => $(a, 'input[type=email]'), 'admin sign-in');

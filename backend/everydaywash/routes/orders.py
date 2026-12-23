@@ -41,6 +41,7 @@ from everydaywash.models import (
     TurnaroundOption,
 )
 from everydaywash.online_payments import close_stale_links
+from everydaywash.platform_billing import require_open
 from everydaywash.routes.customers import next_number
 from everydaywash.views import address_line
 
@@ -390,6 +391,7 @@ class NewOrderIn(OrderIn):
 
 @router.post("/orders")
 def create_order(body: NewOrderIn, request: Request, ctx: Shop = Depends(need("orders.create"))):
+    require_open(ctx)
     priced = _price(ctx, body, save=True)
     o = Order(tenant_id=ctx.tid, number=next_number(ctx.db, ctx.tid, "order", ORDER_START), status="received",
               received_at=datetime.now(UTC), track_token=secrets.token_urlsafe(12), created_by=ctx.user.id,

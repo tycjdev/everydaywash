@@ -33,12 +33,13 @@ async function plans(body) {
   const rows = await papi.get('/plans');
   const money = (p) => (Number(p.price) ? new Intl.NumberFormat(f.locale, { style: 'currency', currency: p.currency }).format(p.price) + ` a ${p.interval}` : 'Free');
   clear(body, h('div', { class: 'stack' },
-    h('p', { class: 'muted', style: { margin: 0 } }, 'New shops start on the default plan, with its free trial. You bill shops yourself (by invoice or your own card processor) and record how far they have paid on each shop.'),
+    h('p', { class: 'muted', style: { margin: 0 } }, 'New shops start on the default plan, with its free trial. Shops pay online for plans that have a Paddle price ID. You can also bill a shop yourself and record how far it has paid.'),
     h('div', h('button', { class: 'primary', onclick: () => planForm(null, () => plans(body)) }, 'Add plan')),
     card(null, table([
       { label: 'Plan', render: (p) => h('b', p.name, p.is_default ? h('span', { class: 'badge info', style: { marginLeft: '6px' } }, 'Default') : null) },
       { label: 'Price', render: money },
       { label: 'Limits', render: (p) => `${p.max_branches ?? 'any'} branches · ${p.max_staff ?? 'any'} staff` },
+      { label: 'Online payment', render: (p) => (!Number(p.price) ? '' : p.paddle_price_id ? badge('Ready', 'ok') : badge('No Paddle price', '')) },
       { label: 'Trial', render: (p) => (p.trial_days ? `${p.trial_days} days` : 'None') },
       { label: 'Shops', num: true, render: (p) => String(p.shops) },
       { label: '', render: (p) => (p.is_active ? '' : badge('Retired', '')) },
@@ -53,6 +54,7 @@ function planForm(p, done) {
   const branches = h('input', { type: 'number', min: 1, value: p?.max_branches ?? '', placeholder: 'any' });
   const staff = h('input', { type: 'number', min: 1, value: p?.max_staff ?? '', placeholder: 'any' });
   const trial = h('input', { type: 'number', min: 0, max: 365, value: p?.trial_days ?? 30 });
+  const paddle = h('input', { value: p?.paddle_price_id || '', placeholder: 'pri_…', maxlength: 40, class: 'mono' });
   const def = h('input', { type: 'checkbox', checked: p?.is_default });
   const active = h('input', { type: 'checkbox', checked: p ? p.is_active : true });
   const err = alertBox('bad'); err.hidden = true;
@@ -61,13 +63,14 @@ function planForm(p, done) {
   ok.addEventListener('click', () => busy(ok, async () => {
     const b = { name: name.value, price: Number(price.value || 0), currency: currency.value.toUpperCase(), interval: interval.value,
       max_branches: branches.value ? Number(branches.value) : null, max_staff: staff.value ? Number(staff.value) : null,
-      trial_days: Number(trial.value || 0), is_default: def.checked, is_active: active.checked };
+      trial_days: Number(trial.value || 0), is_default: def.checked, is_active: active.checked, paddle_price_id: paddle.value || null };
     if (p) await papi.put(`/plans/${p.id}`, b); else await papi.post('/plans', b);
     m.close(); done();
   }, err));
   m = modal(p ? `Edit ${p.name}` : 'Add plan', h('div', { class: 'stack' }, err, field('Name', name),
     h('div', { class: 'grid k3' }, field('Price', price), field('Currency', currency), field('Billed', interval)),
     h('div', { class: 'grid k3' }, field('Branches', branches), field('Staff accounts', staff), field('Free trial (days)', trial)),
+    field('Paddle price ID', paddle, 'from Paddle, under Catalog. Its price must match the price above'),
     h('label', { class: 'check' }, def, ' New shops start on this plan'), h('label', { class: 'check' }, active, ' Offered')),
   { actions: [h('button', { onclick: () => m.close() }, 'Cancel'), ok] });
 }

@@ -16,7 +16,7 @@ SMRT, Laundroworks and similar), and says what EverydayWash covers.
 | Management app per shop under its own path, subdomain or custom domain | ● | `/s/<shop>/`; `<shop>.your-domain` with `EVERYDAYWASH_BASE_DOMAIN`; the shop's own domain by CNAME, with a check endpoint for on-demand certificates |
 | Platform admin: approve, verify, suspend shops; moderate reported reviews | ● | Only approved, active shops appear on the public map |
 | Plans, free trials and limits (branches, staff) | ● | Default plan and trial for new shops; limits enforced; trial and payment-due banners |
-| Charging shops for their plan automatically | ✕ | The platform records "paid up to"; invoicing shops is done outside EverydayWash (by invoice or the platform's own card processor) |
+| Charging shops for their plan automatically | ● | Pricing page, free trial, subscribe, change plan, cancel and receipts through Paddle |
 | Any country: currency, tax, date, number and phone formats per shop | ● | ISO 4217 currencies with their decimals, locale-based dates and numbers, phone numbers stored in E.164 |
 | Multiple branches per shop | ● | Each branch has its own pin, hours, services and public page |
 | Email check for new shops, password reset by email (staff and platform admins) | ● | One-time links, hashed, expiring; reset ends every session |

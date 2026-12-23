@@ -62,6 +62,14 @@ try {
 
   ctx.step = 'sign-up';
   const slug = `suds-test-${run}`;
+  w = await browser('/pricing', './public.bundle.js');
+  await waitText(w, 'Run your laundry shop');
+  ok($$(w, '.plan-card').length === 3 && /\$29 a month/.test(text(w)) && /\$79 a month/.test(text(w)), 'the page for laundries shows the three plans');
+  ok(text(w).includes('No card needed') && text(w).includes('new orders pause after 7 days'), 'it says what happens before and after the trial');
+  const proLink = $$(w, '.plan-card').find((c) => c.dataset.plan === 'Pro').querySelector('a').getAttribute('href');
+  w = await browser(proLink, './public.bundle.js');
+  await waitText(w, 'Pro plan: 30 days free, then $79 a month');
+  ok(true, 'the chosen plan follows to sign-up');
   w = await browser('/signup', './public.bundle.js', {
     geo: () => [{ display_name: '5 Rua Augusta, Lisboa, Portugal', lat: '38.7105', lon: '-9.1370', address: { house_number: '5', road: 'Rua Augusta', city: 'Lisboa', postcode: '1100-048' } }],
   });

@@ -8,6 +8,7 @@ import * as track from './track.js';
 import * as signup from './signup.js';
 import * as admin from './admin.js';
 import * as extra from './extra.js';
+import * as pricing from './pricing.js';
 
 export const api = makeApi('/api/public');
 export const site = { config: null, countries: null, token: 0 };
@@ -20,6 +21,7 @@ const ROUTES = [
   [/^\/t\/([A-Za-z0-9_-]+)\/?$/, track.show, 'track'],
   [/^\/track\/?$/, track.lookup, 'track'],
   [/^\/signup\/?$/, signup.show, 'signup'],
+  [/^\/pricing\/?$/, pricing.show, 'signup'],
   [/^\/admin\/?$/, admin.show, 'admin'],
   [/^\/admin\/reset\/([A-Za-z0-9_-]+)\/?$/, admin.reset, 'admin'],
   [/^\/verify\/([A-Za-z0-9_-]+)\/?$/, extra.verify, ''],
@@ -54,7 +56,7 @@ function header(active) {
     h('nav', { 'aria-label': 'Main' },
       link('/', 'Find a laundromat', 'map'), link('/track', 'Track an order', 'track'),
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); staffSignIn(); } }, 'Shop sign-in'),
-      site.config?.signups_open ? h('a', { href: '/signup', class: 'btn primary small' }, 'List your laundromat') : null));
+      site.config?.signups_open ? h('a', { href: '/pricing', class: 'btn primary small' }, 'List your laundromat') : null));
 }
 
 export function staffSignIn() {

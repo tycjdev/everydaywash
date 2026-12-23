@@ -79,6 +79,14 @@ def config():
             "signups_open": s.signups_open, "public_url": s.public_url}
 
 
+@router.get("/plans")
+def public_plans(db: Session = Depends(public_db)):
+    from everydaywash.models import Plan
+    from everydaywash.platform_billing import GRACE_DAYS, plan_out
+    rows = db.scalars(select(Plan).where(Plan.is_active).order_by(Plan.price, Plan.id)).all()
+    return {"plans": [plan_out(p) for p in rows], "grace_days": GRACE_DAYS}
+
+
 @router.get("/countries")
 def list_countries():
     return {"countries": countries(), "currencies": currency_list()}
@@ -347,6 +355,7 @@ class SignupIn(BaseModel):
     password: str
     branch: SignupBranch
     list_on_map: bool = True
+    plan_id: int | None = None
 
 
 @router.post("/signup")
@@ -403,8 +412,9 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
     db.add(owner)
     db.flush()
     add_starter_catalog(db, t)
-    from everydaywash.routes.account import send_shop_verify, start_trial
-    start_trial(db, t)
+    from everydaywash.platform_billing import start_trial
+    from everydaywash.routes.account import send_shop_verify
+    start_trial(db, t, body.plan_id)
     audit.record(db, t.id, owner, "create", "shop", t.id, f"{t.name} signed up", request=request)
     db.commit()
     send_shop_verify(db, t, email, owner.name)

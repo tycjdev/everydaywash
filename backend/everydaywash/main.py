@@ -4,12 +4,13 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
-from everydaywash import __version__, online_payments
+from everydaywash import __version__, online_payments, platform_billing
 from everydaywash.config import get_settings
 from everydaywash.db import SessionLocal
 from everydaywash.models import Tenant
@@ -44,8 +45,12 @@ def _csp() -> str:
     tile_src = f"{tiles.scheme}://{host}" if host else ""
     geo = urlparse(s.geocoder_url) if s.geocoder_url else None
     geo_src = f"{geo.scheme}://{geo.hostname}" if geo and geo.hostname else ""
-    return ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            f"img-src 'self' data: blob: {tile_src}; connect-src 'self' {geo_src}; font-src 'self'; "
+    # Paddle's checkout opens in a frame from its own site, only when shops can pay through it
+    paddle = platform_billing.mode() in ("sandbox", "live")
+    js, frame, api = ((" https://cdn.paddle.com", "frame-src https://buy.paddle.com https://sandbox-buy.paddle.com; ",
+                       " https://*.paddle.com") if paddle else ("", "", ""))
+    return (f"default-src 'self'; script-src 'self'{js}; style-src 'self' 'unsafe-inline'{js}; {frame}"
+            f"img-src 'self' data: blob: {tile_src}{api}; connect-src 'self' {geo_src}{api}; font-src 'self'; "
             "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
 
 
@@ -56,7 +61,7 @@ def create_app() -> FastAPI:
                               "/api/s/{shop}/auth/login and send the csrf value as the X-CSRF-Token header on changes.")
     for r in (public.router, public_extras.router, platform.router, account.router, shop.router, catalog.router,
               customers.router, orders.router, order_extras.router, money.router, delivery.router, ops.router,
-              messages.router, reports.router, online_payments.router):
+              messages.router, reports.router, online_payments.router, platform_billing.router):
         app.include_router(r)
 
     @app.exception_handler(RequestValidationError)
@@ -68,7 +73,7 @@ def create_app() -> FastAPI:
         where = f"Line {line + 1}: " if line is not None and "lines" in loc else ""
         msg = first.get("msg", "is not valid").replace("Input should be", "should be").replace("Value error, ", "")
         return JSONResponse({"detail": f"{where}{field} {msg[0].lower() + msg[1:] if msg else ''}.".replace("..", "."),
-                             "errors": exc.errors()}, status_code=422)
+                             "errors": jsonable_encoder(exc.errors(), custom_encoder={ValueError: str})}, status_code=422)
 
     @app.get("/health")
     def health():

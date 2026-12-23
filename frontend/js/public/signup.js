@@ -2,6 +2,7 @@
 import { alertBox, busy, debounce, field, h, select } from '../lib/dom.js';
 import { hoursEditor } from '../lib/hours.js';
 import { pinPicker } from '../lib/map.js';
+import { planPrice } from '../lib/plans.js';
 import { api, countries, layout, site } from './main.js';
 
 const LB_COUNTRIES = new Set(['US', 'LR', 'MM']);
@@ -24,7 +25,9 @@ export async function show() {
     layout(token, 'signup', h('div', { class: 'page narrow' }, alertBox('warn', 'New shops can’t sign up right now. Please check back later.')));
     return;
   }
-  const { countries: list, currencies } = await countries();
+  const [{ countries: list, currencies }, { plans }] = await Promise.all([countries(), api.get('/plans')]);
+  const wanted = Number(new URLSearchParams(location.search).get('plan'));
+  const plan = plans.find((p) => p.id === wanted) || plans.find((p) => p.is_default);
   const err = alertBox('bad'); err.hidden = true;
 
   // --- step 1: the shop
@@ -165,7 +168,7 @@ export async function show() {
         shop_name: name.value, slug: slug.value, country: country.value, currency: currency.value, timezone: tz.value,
         locale: locale.value, weight_unit: unit.value, tax_name: taxName.value, tax_rate: Number(taxRate.value || 0),
         prices_include_tax: incl.value === 'true', owner_name: owner.value, email: email.value, password: pw.value,
-        list_on_map: listMe.checked,
+        list_on_map: listMe.checked, plan_id: plan?.id ?? null,
         branch: { name: bname.value || null, address_line1: line1.value, address_line2: line2.value, city: city.value,
           region: region.value, postal_code: postal.value, lat: pin.lat, lng: pin.lng, phone: phone.value,
           hours: hours.value(), drop_off: dropOff.checked, self_service: selfService.checked, pickup_delivery: delivery.checked },
@@ -176,7 +179,9 @@ export async function show() {
 
   layout(token, 'signup', h('div', { class: 'page narrow' },
     h('div', { class: 'hero-note' }, h('h1', 'List your laundromat'),
-      h('p', 'Get a private account to run your shop (orders, tickets, prices, staff) and a place on the map so customers find you. Works in any country and currency.')),
+      h('p', 'Get a private account to run your shop (orders, tickets, prices, staff) and a place on the map so customers find you. Works in any country and currency.'),
+      plan ? h('p', h('b', `${plan.name} plan: ${plan.price ? `${plan.trial_days} days free, then ${planPrice(plan)}` : 'free'}. `), plan.price ? 'No card needed now. ' : '',
+        h('a', { href: '/pricing' }, 'See all plans')) : null),
     form));
   render();
   name.focus();

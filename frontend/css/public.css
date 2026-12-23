@@ -102,3 +102,20 @@ footer.site { color: var(--ink-3); font-size: 12.5px; text-align: center; paddin
 .hero-note { background: linear-gradient(100deg, var(--aqua), #d3f3dd); color: var(--ink); border-radius: 14px; padding: 26px 28px; margin-bottom: 18px; }
 .hero-note h1 { font-size: 24px; }
 .hero-note p { margin: 6px 0 0; color: var(--ink-2); }
+
+/* ---------- for laundries: plans ---------- */
+.biz-hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px; align-items: center; background: linear-gradient(100deg, var(--aqua), #d3f3dd); border-radius: 18px; padding: 40px; }
+.biz-hero h1 { font-size: clamp(27px, 3.6vw, 40px); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.biz-hero p { font-size: 16px; color: var(--ink-2); margin: 14px 0 22px; max-width: 36em; }
+.biz-hero ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.biz-hero li, .plan-card li { display: flex; gap: 10px; align-items: flex-start; }
+.biz-hero li svg, .plan-card li svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--brand); }
+.biz h2.sec { scroll-margin-top: 80px; font-size: 23px; margin: 40px 0 4px; }
+.biz .does { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); margin-top: 16px; gap: 22px 28px; }
+.biz .does h3 { font-size: 15.5px; display: flex; gap: 8px; align-items: center; }
+.biz .does h3 svg { width: 20px; height: 20px; color: var(--brand); }
+.biz .does p { margin: 6px 0 0; color: var(--ink-2); }
+.biz details { border-bottom: 1px solid var(--line); padding: 14px 0; }
+.biz summary { font-weight: 600; cursor: pointer; }
+.biz details p { margin: 8px 0 0; color: var(--ink-2); max-width: 44em; }
+@media (max-width: 860px) { .biz-hero { grid-template-columns: 1fr; padding: 26px 20px; gap: 22px; } }

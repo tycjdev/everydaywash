@@ -63,6 +63,7 @@ its data with `docker compose down -v` and start again.
 | `/l/<shop>/<branch>` | A shop's public page: photos, address, opening hours, services and prices, map, contact, order tracking |
 | `/t/<code>` | Order tracking for a customer (the QR code on every ticket opens it) |
 | `/track` | Track an order with the ticket number and the last 4 digits of the phone number |
+| `/pricing` | What laundries get, and the plans |
 | `/signup` | A new shop signs up: name and web address, country, currency, tax, map pin, hours, owner account |
 | `/s/<shop>/` | The shop's own management app, for its staff |
 | `<shop>.your-domain` | The same app on a subdomain, when `EVERYDAYWASH_BASE_DOMAIN` is set |
@@ -70,6 +71,7 @@ its data with `docker compose down -v` and start again.
 | `/admin` | Platform admin: approve, verify, suspend shops; plans and trials; Stripe accounts; reported reviews |
 | `/unsubscribe/<code>` | One-click stop for marketing messages (every campaign message links here) |
 | `/api/webhooks/stripe` | Where Stripe reports online payments |
+| `/api/webhooks/paddle` | Where Paddle reports shops' subscriptions |
 | `/api/docs` | The API, documented |
 
 ### Shops sign up, then get approved for the map
@@ -188,10 +190,33 @@ cancelled, the money becomes their store credit instead of getting lost.
 
 ## Plans for shops
 
-Under `/admin` → Plans, add plans with a price, a free trial and limits on branches and staff accounts, and pick
-the default plan that new shops start on. EverydayWash enforces the limits and shows the owner a banner near the end
-of the trial or when payment is due. It doesn't charge shops itself: bill them your own way and record "paid up
-to" on each shop.
+`/pricing` shows laundries the plans; signing up starts a free trial with no card. Under `/admin` → Plans, set each
+plan's price, trial and limits on branches and staff accounts, and pick the default plan. The owner subscribes,
+changes plan, cancels and opens receipts under **Billing** in the shop app.
+
+When a trial or paid period ends, the owner is emailed and sees a banner. Seven days later the shop can't take new
+orders until it pays or moves to a free plan. Nothing is deleted, and orders already taken can still be finished.
+
+Payments go through [Paddle](https://www.paddle.com/), which sells on your behalf, handles sales tax and works for
+sellers in countries Stripe doesn't support. `EVERYDAYWASH_BILLING` picks the mode:
+
+| Mode | What happens |
+|---|---|
+| `off` | No online payment. Bill shops yourself and record "paid up to" on each shop under `/admin` |
+| `test` | A pretend checkout inside the app: no card, no money, no Paddle account. Never use it for real shops |
+| `sandbox` | Paddle's sandbox with its test cards |
+| `live` | Real payments |
+
+For `sandbox` or `live`:
+
+1. In Paddle, create a product with one monthly price per plan, and paste each price ID (`pri_…`) into its plan
+   under `/admin` → Plans. The price shown here must match the price in Paddle.
+2. Set `EVERYDAYWASH_PADDLE_API_KEY` and `EVERYDAYWASH_PADDLE_CLIENT_TOKEN` (Paddle → Developer tools → Authentication),
+   and set your site as the default payment link under Checkout settings.
+3. Add a notification destination for `https://<your domain>/api/webhooks/paddle` with all `subscription.*` events and
+   `transaction.completed`, and put its secret in `EVERYDAYWASH_PADDLE_WEBHOOK_SECRET`.
+
+A plan is switched on only by what Paddle says, in a signed message or an answer from its API, never by the browser.
 
 ## Custom domains
 

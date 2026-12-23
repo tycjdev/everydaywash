@@ -484,7 +484,9 @@ def load() -> None:
         db.flush()
         now = datetime.now(UTC)
         for t in db.scalars(select(Tenant)):
-            if t.slug in {sp["slug"] for sp in SHOPS}:
+            if t.slug == "rinse-repeat":  # a trial about to end, to try subscribing
+                t.plan_id, t.trial_ends_at = starter.id, now + timedelta(days=5, hours=1)
+            elif t.slug == SHOPS[0]["slug"]:
                 t.plan_id, t.paid_until = pro.id, (now + timedelta(days=200)).date()
             else:
                 t.plan_id, t.trial_ends_at = starter.id, now + timedelta(days=21)

@@ -17,10 +17,11 @@ from sqlalchemy.orm import Session
 
 from everydaywash import audit, notify
 from everydaywash.auth import Platform, Shop, need, platform_admin, platform_context, shop_context
-from everydaywash.common import Throttle, clean_text, iso, num
+from everydaywash.common import Throttle, clean_text
 from everydaywash.config import get_settings
 from everydaywash.db import get_db, platform_session, scope
 from everydaywash.models import AuthSession, AuthToken, Branch, Plan, PlatformUser, Tenant, User
+from everydaywash.platform_billing import billing, plan_out
 from everydaywash.security import hash_password, hash_token, new_token, password_problem
 
 log = logging.getLogger("everydaywash.account")
@@ -182,39 +183,6 @@ def platform_reset(body: ResetIn, request: Request, p: Platform = Depends(platfo
 # ---------------------------------------------------------------- plans, trials and limits
 
 
-def plan_out(pl: Plan) -> dict:
-    return {"id": pl.id, "name": pl.name, "price": num(pl.price), "currency": pl.currency, "interval": pl.interval,
-            "max_branches": pl.max_branches, "max_staff": pl.max_staff, "trial_days": pl.trial_days,
-            "is_default": pl.is_default, "is_active": pl.is_active}
-
-
-def billing(db: Session, t: Tenant) -> dict:
-    """Where the shop stands with the platform. The platform bills shops itself (by invoice or its own card
-    processor) and records here how far the shop has paid; nothing is charged automatically."""
-    pl = db.get(Plan, t.plan_id) if t.plan_id else None
-    now = datetime.now(UTC)
-
-    def aware(d):
-        return d if d is None or d.tzinfo else d.replace(tzinfo=UTC)
-
-    trial, paid = aware(t.trial_ends_at), t.paid_until
-    if not pl or pl.price == 0:
-        state = "free"
-    elif paid and paid >= now.date():
-        state = "paid"
-    elif trial and trial >= now:
-        state = "trial"
-    else:
-        state = "overdue"
-    days_left = None
-    if state == "trial":
-        days_left = max(0, (trial - now).days)
-    elif state == "paid":
-        days_left = max(0, (paid - now.date()).days)
-    return {"plan": plan_out(pl) if pl else None, "state": state, "trial_ends_at": iso(trial), "paid_until": paid.isoformat() if paid else None,
-            "days_left": days_left}
-
-
 def check_limit(ctx: Shop, what: str) -> None:
     """Refuse a new branch or staff account past the shop's plan limit."""
     pl = ctx.db.get(Plan, ctx.tenant.plan_id) if ctx.tenant.plan_id else None
@@ -224,31 +192,19 @@ def check_limit(ctx: Shop, what: str) -> None:
         n = ctx.db.scalar(select(func.count(Branch.id)).where(Branch.tenant_id == ctx.tid, Branch.is_active))
         if n >= pl.max_branches:
             raise HTTPException(402, f"Your {pl.name} plan includes {pl.max_branches} branch"
-                                     f"{'es' if pl.max_branches != 1 else ''}. Ask the platform team about a bigger plan.")
+                                     f"{'es' if pl.max_branches != 1 else ''}. The owner can pick a bigger plan under Billing.")
     if what == "staff" and pl.max_staff is not None:
         n = ctx.db.scalar(select(func.count(User.id)).where(User.tenant_id == ctx.tid, User.is_active))
         if n >= pl.max_staff:
             raise HTTPException(402, f"Your {pl.name} plan includes {pl.max_staff} staff accounts. "
-                                     "Turn off someone who has left, or ask the platform team about a bigger plan.")
-
-
-def start_trial(db: Session, t: Tenant) -> None:
-    pl = db.scalar(select(Plan).where(Plan.is_default, Plan.is_active))
-    if pl:
-        t.plan_id = pl.id
-        t.trial_ends_at = datetime.now(UTC) + timedelta(days=pl.trial_days) if pl.price > 0 else None
-
-
-@router.get("/api/s/{slug}/billing")
-def shop_billing(ctx: Shop = Depends(need("settings.edit"))):
-    return billing(ctx.db, ctx.tenant) | {"email_verified": bool(ctx.tenant.email_verified_at)}
+                                     "Turn off someone who has left, or pick a bigger plan under Billing.")
 
 
 @router.get("/api/platform/plans")
 def plans(p: Platform = Depends(platform_admin)):
     rows = p.db.scalars(select(Plan).order_by(Plan.price, Plan.name)).all()
     counts = dict(p.db.execute(select(Tenant.plan_id, func.count()).group_by(Tenant.plan_id)).all())
-    return [plan_out(pl) | {"shops": counts.get(pl.id, 0)} for pl in rows]
+    return [plan_out(pl) | {"paddle_price_id": pl.paddle_price_id} | {"shops": counts.get(pl.id, 0)} for pl in rows]
 
 
 class PlanIn(BaseModel):
@@ -261,6 +217,7 @@ class PlanIn(BaseModel):
     trial_days: int = 30
     is_default: bool = False
     is_active: bool = True
+    paddle_price_id: str | None = None
 
 
 def _plan_data(p: Platform, body: PlanIn, current: Plan | None) -> dict:
@@ -277,7 +234,12 @@ def _plan_data(p: Platform, body: PlanIn, current: Plan | None) -> dict:
     name = clean_text(body.name, 60, "Plan name", True)
     if p.db.scalar(select(Plan.id).where(func.lower(Plan.name) == name.lower(), Plan.id != (current.id if current else 0))):
         raise HTTPException(409, "Another plan has that name.")
-    return {"name": name, "price": body.price, "currency": body.currency.upper(), "interval": body.interval,
+    price_id = (body.paddle_price_id or "").strip() or None
+    if price_id and not re.fullmatch(r"pri_[a-z0-9]{10,36}", price_id):
+        raise HTTPException(422, "A Paddle price ID starts with pri_. Copy it from Paddle, under Catalog.")
+    if price_id and p.db.scalar(select(Plan.id).where(Plan.paddle_price_id == price_id, Plan.id != (current.id if current else 0))):
+        raise HTTPException(409, "Another plan already uses that Paddle price.")
+    return {"paddle_price_id": price_id, "name": name, "price": body.price, "currency": body.currency.upper(), "interval": body.interval,
             "max_branches": body.max_branches, "max_staff": body.max_staff, "trial_days": body.trial_days,
             "is_default": body.is_default, "is_active": body.is_active}
 
