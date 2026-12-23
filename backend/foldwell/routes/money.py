@@ -6,12 +6,12 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from foldwell import audit
 from foldwell.auth import Shop, need
-from foldwell.balances import credit_balance, points_balance
+from foldwell.balances import credit_balance, lock_customer, points_balance
 from foldwell.common import clean_text, iso, num
 from foldwell.locale_data import money, zone
 from foldwell.models import (
@@ -31,6 +31,7 @@ from foldwell.models import (
     Service,
     TaxRate,
 )
+from foldwell.online_payments import close_stale_links, create_invoice_link
 from foldwell.routes.customers import next_number
 
 router = APIRouter(prefix="/api/s/{slug}", tags=["money"])
@@ -38,6 +39,15 @@ router = APIRouter(prefix="/api/s/{slug}", tags=["money"])
 
 def _today(ctx: Shop) -> date:
     return datetime.now(zone(ctx.tenant.timezone)).date()
+
+
+def _branch(ctx: Shop, branch_id: int) -> Branch:
+    b = ctx.db.get(Branch, branch_id)
+    if not b:
+        raise HTTPException(422, "Pick a branch.")
+    if ctx.branch_ids() and b.id not in ctx.branch_ids():
+        raise HTTPException(403, "You work at other branches.")
+    return b
 
 
 def _day_bounds(ctx: Shop, day: date) -> tuple[datetime, datetime]:
@@ -263,16 +273,14 @@ def customer_wallet(customer_id: int, ctx: Shop = Depends(need("customers.view")
 
 
 @router.post("/customers/{customer_id}/packages")
-def sell_package(customer_id: int, body: SellIn, request: Request, ctx: Shop = Depends(need("payments.take"))):
+def sell_package(customer_id: int, body: SellIn, request: Request, ctx: Shop = Depends(need("payments.counter"))):
     c = _customer(ctx, customer_id)
     p = ctx.db.get(Package, body.package_id)
     if not p or not p.is_active:
         raise HTTPException(422, "Pick a package from the list.")
     if body.method not in PAY_METHODS or body.method in ("credit", "package", "online"):
         raise HTTPException(422, "Pick how the customer paid.")
-    b = ctx.db.get(Branch, body.branch_id)
-    if not b:
-        raise HTTPException(422, "Pick a branch.")
+    b = _branch(ctx, body.branch_id)
     pay = None
     if p.price > 0:
         pay = Payment(tenant_id=ctx.tid, branch_id=b.id, customer_id=c.id, kind="payment", method=body.method, amount=p.price,
@@ -302,6 +310,7 @@ def adjust_credit(customer_id: int, body: CreditIn, request: Request, ctx: Shop 
     change = money(body.change, ctx.tenant.currency)
     if not change:
         raise HTTPException(422, "Enter an amount to add or take off.")
+    lock_customer(ctx.db, c.id)
     if credit_balance(ctx.db, c.id) + change < 0:
         raise HTTPException(422, "Store credit can't go below zero.")
     ctx.db.add(CreditEntry(tenant_id=ctx.tid, customer_id=c.id, change=change, reason="adjustment"))
@@ -316,12 +325,13 @@ class RedeemIn(BaseModel):
 
 
 @router.post("/customers/{customer_id}/redeem")
-def redeem_points(customer_id: int, body: RedeemIn, request: Request, ctx: Shop = Depends(need("payments.take"))):
+def redeem_points(customer_id: int, body: RedeemIn, request: Request, ctx: Shop = Depends(need("payments.counter"))):
     """Turn loyalty points into store credit, which pays for orders."""
     t = ctx.tenant
     if not t.loyalty_enabled or not t.loyalty_point_value:
         raise HTTPException(409, "Loyalty points aren't switched on for this shop.")
     c = _customer(ctx, customer_id)
+    lock_customer(ctx.db, c.id)
     if body.points > points_balance(ctx.db, c.id):
         raise HTTPException(422, "The customer doesn't have that many points.")
     value = money(body.points * t.loyalty_point_value, t.currency)
@@ -351,7 +361,8 @@ def invoice_out(ctx: Shop, inv: Invoice, full: bool = False) -> dict:
         out["lines"] = [{"id": ln.id, "description": ln.description, "amount": num(ln.amount), "order_id": o.id if o else None,
                          "received_at": iso(o.received_at) if o else None} for ln, o in lines]
         pays = ctx.db.scalars(select(Payment).where(Payment.invoice_id == inv.id).order_by(Payment.at)).all()
-        out["payments"] = [{"at": iso(p.at), "method": p.method, "amount": num(p.amount), "reference": p.reference} for p in pays]
+        out["payments"] = [{"at": iso(p.at), "kind": p.kind, "method": p.method, "amount": num(p.amount if p.kind == "payment" else -p.amount),
+                            "reference": p.reference} for p in pays]
     return out
 
 
@@ -374,12 +385,15 @@ def uninvoiced(db: Session, customer_id: int, up_to: datetime):
     on_invoice = select(InvoiceLine.order_id).join(Invoice, InvoiceLine.invoice_id == Invoice.id).where(
         Invoice.status != "void", InvoiceLine.order_id.is_not(None))
     return db.scalars(select(Order).where(Order.customer_id == customer_id, Order.status == "completed", Order.total > Order.paid,
-                                          Order.completed_at < up_to, Order.id.not_in(on_invoice)).order_by(Order.received_at)).all()
+                                          Order.completed_at < up_to, Order.id.not_in(on_invoice)).order_by(Order.received_at).with_for_update()
+                      .execution_options(populate_existing=True)).all()
 
 
 @router.post("/invoices/generate")
 def generate_invoices(body: GenerateIn, request: Request, ctx: Shop = Depends(need("reports.view"))):
     """Bill business customers for completed orders they haven't paid, one invoice per customer."""
+    # one person bills at a time in each shop, so an order can never land on two invoices
+    ctx.db.execute(text("SELECT pg_advisory_xact_lock(7101, :t)"), {"t": ctx.tid})
     up_to_day = body.up_to or _today(ctx)
     up_to = _day_bounds(ctx, up_to_day)[1]
     stmt = select(Customer).where(Customer.tenant_id == ctx.tid, Customer.is_business)
@@ -412,7 +426,7 @@ def generate_invoices(body: GenerateIn, request: Request, ctx: Shop = Depends(ne
 
 def _invoice(ctx: Shop, invoice_id: int, lock: bool = False) -> Invoice:
     stmt = select(Invoice).where(Invoice.id == invoice_id)
-    inv = ctx.db.scalar(stmt.with_for_update() if lock else stmt)
+    inv = ctx.db.scalar(stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt)
     if not inv:
         raise HTTPException(404, "No such invoice.")
     return inv
@@ -433,7 +447,8 @@ def apply_invoice_payment(db: Session, inv: Invoice, amount: Decimal, method: st
     """Spread a payment over the invoice's orders, oldest first. Returns what was applied."""
     left = amount
     rows = db.execute(select(InvoiceLine, Order).join(Order, InvoiceLine.order_id == Order.id)
-                      .where(InvoiceLine.invoice_id == inv.id).order_by(Order.received_at).with_for_update(of=Order)).all()
+                      .where(InvoiceLine.invoice_id == inv.id).order_by(Order.received_at).with_for_update(of=Order)
+                      .execution_options(populate_existing=True)).all()
     for _ln, o in rows:
         bal = o.total - o.paid
         if bal <= 0 or left <= 0:
@@ -452,7 +467,7 @@ def apply_invoice_payment(db: Session, inv: Invoice, amount: Decimal, method: st
 
 
 @router.post("/invoices/{invoice_id}/payments")
-def pay_invoice(invoice_id: int, body: InvoicePaymentIn, request: Request, ctx: Shop = Depends(need("payments.take"))):
+def pay_invoice(invoice_id: int, body: InvoicePaymentIn, request: Request, ctx: Shop = Depends(need("payments.counter"))):
     inv = _invoice(ctx, invoice_id, lock=True)
     if inv.status != "open":
         raise HTTPException(409, "This invoice isn't open.")
@@ -465,6 +480,7 @@ def pay_invoice(invoice_id: int, body: InvoicePaymentIn, request: Request, ctx: 
     audit.record(ctx.db, ctx.tid, ctx.user, "payment", "invoice", inv.id, f"Payment of {num(applied)} on invoice {inv.number}",
                  request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, invoice=inv)
     return invoice_out(ctx, inv, full=True)
 
 
@@ -476,19 +492,19 @@ def void_invoice(invoice_id: int, request: Request, ctx: Shop = Depends(need("pa
     inv.status = "void"
     audit.record(ctx.db, ctx.tid, ctx.user, "update", "invoice", inv.id, f"Invoice {inv.number} voided", request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, invoice=inv)
     return invoice_out(ctx, inv, full=True)
 
 
 @router.post("/invoices/{invoice_id}/payment-link")
-def invoice_payment_link(invoice_id: int, request: Request, ctx: Shop = Depends(need("payments.take"))):
-    from foldwell.online_payments import create_invoice_link
-
+def invoice_payment_link(invoice_id: int, request: Request, ctx: Shop = Depends(need("payments.counter"))):
     inv = _invoice(ctx, invoice_id, lock=True)
     if inv.status != "open":
         raise HTTPException(409, "This invoice isn't open.")
     link = create_invoice_link(ctx.db, ctx.tenant, inv)
     audit.record(ctx.db, ctx.tid, ctx.user, "create", "payment_link", link.id, f"Online payment link for {inv.number}", request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, invoice=inv)
     return {"url": link.url, "amount": num(link.amount)}
 
 
@@ -510,7 +526,8 @@ def cashup_out(c: CashUp) -> dict:
 
 
 @router.get("/cash-up")
-def cash_up(branch_id: int, day: date | None = None, ctx: Shop = Depends(need("payments.take"))):
+def cash_up(branch_id: int, day: date | None = None, ctx: Shop = Depends(need("payments.counter"))):
+    _branch(ctx, branch_id)
     day = day or _today(ctx)
     done = ctx.db.scalar(select(CashUp).where(CashUp.branch_id == branch_id, CashUp.day == day))
     a, b = _day_bounds(ctx, day)
@@ -530,9 +547,8 @@ class CashUpIn(BaseModel):
 
 
 @router.post("/cash-up")
-def save_cash_up(body: CashUpIn, request: Request, ctx: Shop = Depends(need("payments.take"))):
-    if not ctx.db.get(Branch, body.branch_id):
-        raise HTTPException(422, "Pick a branch.")
+def save_cash_up(body: CashUpIn, request: Request, ctx: Shop = Depends(need("payments.counter"))):
+    _branch(ctx, body.branch_id)
     if body.day > _today(ctx):
         raise HTTPException(422, "You can't cash up a day that hasn't happened yet.")
     cur = ctx.tenant.currency

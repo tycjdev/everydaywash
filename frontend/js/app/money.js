@@ -6,6 +6,7 @@ import { branchSelect, formModal } from './floor.js';
 import { printDoc } from './print.js';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: app.f.timezone });
+const CREDIT_WHY = { package: 'Bought credit', refund: 'Refund', used: 'Used on an order', adjustment: 'Adjusted by staff', points: 'Turned in points', online: 'Paid online, not owed' };
 const ISTATUS = { open: ['Open', 'warn'], paid: ['Paid', 'ok'], void: ['Void', ''] };
 
 // ---------------------------------------------------------------- invoices
@@ -84,8 +85,8 @@ export async function invoice({ id }, el) {
   clear(el, h('div', { class: 'crumbs' }, h('a', { href: '#/invoices' }, 'Invoices'), ' / ', inv.number),
     pageHead(h('span', inv.number, ' ', badge(...ISTATUS[inv.status])), h('a', { href: `#/customers/${inv.customer.id}` }, inv.customer.name),
       h('button', { onclick: () => printDoc(doc()) }, 'Print or save as PDF'),
-      inv.status === 'open' && app.shop.online_payments_ready && app.shop.stripe_account_id && can('payments.take') ? h('button', { onclick: link }, 'Payment link') : null,
-      inv.status === 'open' && can('payments.take') ? h('button', { class: 'primary', onclick: pay }, 'Record payment') : null,
+      inv.status === 'open' && app.shop.online_payments_ready && app.shop.stripe_account_id && can('payments.counter') ? h('button', { onclick: link }, 'Payment link') : null,
+      inv.status === 'open' && can('payments.counter') ? h('button', { class: 'primary', onclick: pay }, 'Record payment') : null,
       inv.status !== 'void' && can('payments.refund') ? h('button', { class: 'danger', onclick: voidIt }, 'Void') : null),
     h('div', { class: 'grid split' },
       card(null, h('div', { class: 'invoice-preview' }, doc())),
@@ -96,9 +97,9 @@ export async function invoice({ id }, el) {
         ], inv.lines)),
         card('Payments', table([
           { label: 'When', render: (p) => f.dateTime(p.at) },
-          { label: 'How', render: (p) => METHOD_LABEL[p.method] || p.method },
+          { label: 'How', render: (p) => (p.kind === 'refund' ? 'Refund · ' : '') + (METHOD_LABEL[p.method] || p.method) },
           { label: 'Ref', render: (p) => p.reference || '' },
-          { label: 'Amount', num: true, render: (p) => f.money(p.amount) },
+          { label: 'Amount', num: true, render: (p) => (p.kind === 'refund' ? `− ${f.money(-p.amount)}` : f.money(p.amount)) },
         ], inv.payments, { empty: 'No payments yet.' })))));
 }
 
@@ -290,12 +291,12 @@ export async function walletCard(c, reload) {
       { label: 'Expires', render: (p) => (p.expires_on ? f.date(p.expires_on) : '—') },
     ], w.packages) : null,
     h('div', { class: 'row' },
-      can('payments.take') ? h('button', { class: 'small', onclick: sell }, 'Sell package') : null,
+      can('payments.counter') ? h('button', { class: 'small', onclick: sell }, 'Sell package') : null,
       can('payments.refund') ? h('button', { class: 'small', onclick: adjust }, 'Adjust credit') : null,
-      app.shop.loyalty_enabled && w.points > 0 && can('payments.take') ? h('button', { class: 'small', onclick: redeem }, 'Redeem points') : null),
+      app.shop.loyalty_enabled && w.points > 0 && can('payments.counter') ? h('button', { class: 'small', onclick: redeem }, 'Redeem points') : null),
     w.credit_history.length ? h('details', h('summary', 'Credit history'), table([
       { label: 'When', render: (e) => f.dateTime(e.at) },
-      { label: 'Why', render: (e) => e.reason },
+      { label: 'Why', render: (e) => CREDIT_WHY[e.reason] || e.reason },
       { label: 'Change', num: true, render: (e) => `${e.change > 0 ? '+' : ''}${f.money(e.change)}` },
     ], w.credit_history)) : null));
 }

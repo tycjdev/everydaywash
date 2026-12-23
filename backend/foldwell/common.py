@@ -107,3 +107,11 @@ track_throttle = Throttle(20, 600)
 
 def new_unsubscribe_token() -> str:
     return secrets.token_urlsafe(18)[:24]
+
+
+def csv_safe(v):
+    """Spreadsheets run cells that start with these characters as formulas, so text like that gets a leading quote.
+    Plain phone numbers (+15125550100) are harmless and stay as they are."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") and not (v[0] == "+" and v[1:].isdigit()):
+        return "'" + v
+    return v

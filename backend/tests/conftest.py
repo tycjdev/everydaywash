@@ -17,6 +17,7 @@ from foldwell.config import get_settings  # noqa: E402
 from foldwell.main import app  # noqa: E402
 
 PASSWORD = "Correct-horse-9"
+FIRST_PASSWORD = "Given-by-shop-1"
 ROOT = Path(__file__).resolve().parents[1]
 owner_engine = create_engine(os.environ["FOLDWELL_DATABASE_URL"])  # the migration user, for setup only
 
@@ -110,8 +111,10 @@ def sign_in(slug, email, password=PASSWORD) -> Client:
 def add_user(owner: Client, slug: str, role: str, email=None, branch_ids=()) -> Client:
     email = email or f"{role}@{slug}.test"
     owner.ok("post", f"/api/s/{slug}/users", json={"email": email, "name": role.title(), "role": role,
-                                                    "password": PASSWORD, "branch_ids": list(branch_ids)})
-    return sign_in(slug, email)
+                                                    "password": FIRST_PASSWORD, "branch_ids": list(branch_ids)})
+    c = sign_in(slug, email, FIRST_PASSWORD)  # everyone replaces the password they were given before working
+    c.ok("post", f"/api/s/{slug}/auth/password", json={"current": FIRST_PASSWORD, "new": PASSWORD})
+    return c
 
 
 def service_id(c: Client, slug: str, code: str) -> int:

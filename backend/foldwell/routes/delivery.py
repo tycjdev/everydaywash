@@ -26,6 +26,7 @@ from foldwell.models import (
     Tenant,
     User,
 )
+from foldwell.routes import orders as O
 
 router = APIRouter(prefix="/api/s/{slug}", tags=["pickup and delivery"])
 STATUSES = ("requested", "scheduled", "en_route", "done", "failed", "cancelled")
@@ -94,6 +95,8 @@ def pickups(day: date | None = None, status: str = "", branch_id: int | None = N
         tzs = {b.id: b.timezone for b in ctx.db.scalars(select(Branch).where(Branch.tenant_id == ctx.tid))}
         rows = [p for p in rows if p.window_start.astimezone(zone(tzs.get(p.branch_id, ctx.tenant.timezone))).date() == day]
     routes = ctx.db.scalars(select(Route).where(Route.tenant_id == ctx.tid, Route.day == day)).all() if day else []
+    if ctx.branch_ids():
+        routes = [r for r in routes if r.branch_id in ctx.branch_ids()]
     drivers = {u.id: u.name for u in ctx.db.scalars(select(User).where(User.tenant_id == ctx.tid))}
     return {"day": iso(day), "pickups": [pickup_out(ctx, p) for p in rows],
             "routes": [{"id": r.id, "name": r.name, "branch_id": r.branch_id, "driver_id": r.driver_id,
@@ -148,6 +151,8 @@ def add_pickup(body: PickupIn, request: Request, ctx: Shop = Depends(need("deliv
         o = ctx.db.get(Order, body.order_id)
         if not o or o.customer_id != c.id:
             raise HTTPException(422, "That order belongs to someone else.")
+        if o.status in ("completed", "cancelled"):
+            raise HTTPException(409, f"That order is already {o.status}.")
     elif body.kind == "delivery":
         raise HTTPException(422, "A delivery needs the order it delivers.")
     ws, we = window(b, body.day, body.start, body.end)
@@ -178,9 +183,11 @@ class PickupEdit(BaseModel):
 
 def _pickup(ctx: Shop, pickup_id: int, lock: bool = False) -> Pickup:
     stmt = select(Pickup).where(Pickup.id == pickup_id)
-    p = ctx.db.scalar(stmt.with_for_update() if lock else stmt)
+    p = ctx.db.scalar(stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt)
     if not p:
         raise HTTPException(404, "No such pickup or delivery.")
+    if ctx.user.role != "driver":  # a driver's reach is their route, checked where it matters
+        _branch(ctx, p.branch_id)
     return p
 
 
@@ -229,7 +236,11 @@ class StatusIn(BaseModel):
 
 
 @router.post("/pickups/{pickup_id}/status")
-def pickup_status(pickup_id: int, body: StatusIn, request: Request, ctx: Shop = Depends(need("orders.view"))):
+def pickup_status(pickup_id: int, body: StatusIn, request: Request,
+                  ctx: Shop = Depends(need("deliveries.manage", "deliveries.drive"))):
+    p = _pickup(ctx, pickup_id)
+    # the order is locked before its stop, the same way round as on the order page
+    o = ctx.db.scalar(select(Order).where(Order.id == p.order_id).with_for_update()) if p.order_id else None
     p = _pickup(ctx, pickup_id, lock=True)
     driver = ctx.user.role == "driver"
     if driver:
@@ -244,7 +255,8 @@ def pickup_status(pickup_id: int, body: StatusIn, request: Request, ctx: Shop = 
         raise HTTPException(403, "Ask the shop to cancel a stop.")
     if p.status in ("done", "cancelled") and body.status != "scheduled":
         raise HTTPException(409, "This stop is closed.")
-    o = ctx.db.scalar(select(Order).where(Order.id == p.order_id).with_for_update()) if p.order_id else None
+    if o and p.kind == "delivery" and o.status == "cancelled" and body.status != "cancelled":
+        raise HTTPException(409, "This order was cancelled, so there's nothing to deliver.")
     now = datetime.now(UTC)
     if body.status == "done" and p.kind == "delivery" and o:
         if o.total > o.paid and not o.customer.is_business:
@@ -255,14 +267,18 @@ def pickup_status(pickup_id: int, body: StatusIn, request: Request, ctx: Shop = 
             o.on_account = o.total > o.paid
             o.status, o.completed_at = "completed", now
             o.ready_at = o.ready_at or now
-            from foldwell.routes.orders import award_points
-            award_points(ctx, o)
+            O.award_points(ctx, o)
             notify.queue_order(ctx.db, ctx.tenant, o, "completed")
     if body.status == "en_route" and p.kind == "delivery" and o and o.status == "ready":
         ctx.db.add(OrderEvent(tenant_id=ctx.tid, order_id=o.id, from_status="ready", to_status="out_for_delivery",
                               user_id=ctx.user.id, user_name=ctx.user.name))
         o.status = "out_for_delivery"
         notify.queue_order(ctx.db, ctx.tenant, o, "out_for_delivery")
+    if body.status in ("failed", "cancelled", "scheduled") and p.kind == "delivery" and o and o.status == "out_for_delivery":
+        ctx.db.add(OrderEvent(tenant_id=ctx.tid, order_id=o.id, from_status=o.status, to_status="ready", user_id=ctx.user.id,
+                              user_name=ctx.user.name, note={"failed": "Couldn't be delivered, back at the shop",
+                                                             "cancelled": "Delivery cancelled"}.get(body.status)))
+        o.status = "ready"
     if body.status == "failed":
         p.fail_reason = clean_text(body.reason, 200, "Reason", True)
     if body.status == "done":
@@ -288,6 +304,7 @@ def _route(ctx: Shop, route_id: int) -> Route:
     r = ctx.db.get(Route, route_id)
     if not r:
         raise HTTPException(422, "No such route.")
+    _branch(ctx, r.branch_id)
     return r
 
 
@@ -401,7 +418,9 @@ def recurring_out(r: RecurringPickup, c: Customer) -> dict:
 @router.get("/recurring")
 def recurring(ctx: Shop = Depends(need("deliveries.manage"))):
     rows = ctx.db.execute(select(RecurringPickup, Customer).join(Customer, RecurringPickup.customer_id == Customer.id)
-                          .where(RecurringPickup.tenant_id == ctx.tid).order_by(RecurringPickup.weekday)).all()
+                          .where(RecurringPickup.tenant_id == ctx.tid,
+                                 RecurringPickup.branch_id.in_(ctx.branch_ids()) if ctx.branch_ids() else True)
+                          .order_by(RecurringPickup.weekday)).all()
     return [recurring_out(r, c) for r, c in rows]
 
 
@@ -440,6 +459,7 @@ def edit_recurring(rec_id: int, body: RecurringIn, request: Request, ctx: Shop =
     r = ctx.db.get(RecurringPickup, rec_id)
     if not r:
         raise HTTPException(404, "No such recurring pickup.")
+    _branch(ctx, r.branch_id)
     for k, v in _recurring_data(ctx, body).items():
         setattr(r, k, v)
     # future pickups not yet on a route follow the new schedule

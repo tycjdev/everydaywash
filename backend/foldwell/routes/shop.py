@@ -3,14 +3,14 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from foldwell import audit
-from foldwell.auth import Shop, end_session, need, shop_context, shop_cookie, signed_in, start_session
+from foldwell.auth import Shop, end_session, need, shop_context, shop_cookie, signed_in, signed_in_any, start_session
 from foldwell.common import clean_color, clean_email, clean_latlng, clean_slug, clean_text, iso, login_throttle, slugify
 from foldwell.hours import clean_hours
 from foldwell.locale_data import check_locale, check_timezone, country_codes, currency_codes, normalize_phone
-from foldwell.models import ROLES, AuditEvent, Branch, BranchPhoto, Order, User
+from foldwell.models import ROLES, AuditEvent, AuthSession, Branch, BranchPhoto, Order, User
 from foldwell.security import hash_password, password_problem, verify_password
 from foldwell.views import branch_out, tenant_settings, user_out
 
@@ -72,7 +72,7 @@ class PasswordIn(BaseModel):
 
 
 @router.post("/auth/password")
-def change_password(body: PasswordIn, request: Request, ctx: Shop = Depends(signed_in)):
+def change_password(body: PasswordIn, request: Request, ctx: Shop = Depends(signed_in_any)):
     u = ctx.user
     if not verify_password(body.current, u.password_hash):
         raise HTTPException(403, "Your current password is not right.")
@@ -82,6 +82,7 @@ def change_password(body: PasswordIn, request: Request, ctx: Shop = Depends(sign
         raise HTTPException(422, "Choose a new password, not the current one.")
     u.password_hash = hash_password(body.new)
     u.must_change_password = False
+    ctx.db.execute(delete(AuthSession).where(AuthSession.user_id == u.id, AuthSession.id != ctx.sess.id))  # other devices
     audit.record(ctx.db, ctx.tid, u, "update", "user", u.id, f"{u.name} changed their password", request=request)
     ctx.db.commit()
     return {"ok": True, "user": user_out(u)}
@@ -259,6 +260,8 @@ def _branch(ctx: Shop, branch_id: int) -> Branch:
     b = ctx.db.get(Branch, branch_id)
     if not b or b.tenant_id != ctx.tid:
         raise HTTPException(404, "No such branch.")
+    if ctx.branch_ids() and b.id not in ctx.branch_ids():
+        raise HTTPException(403, "You work at other branches.")
     return b
 
 
@@ -327,6 +330,7 @@ def delete_photo(photo_id: int, request: Request, ctx: Shop = Depends(need("bran
     p = ctx.db.get(BranchPhoto, photo_id)
     if not p:
         raise HTTPException(404, "No such photo.")
+    _branch(ctx, p.branch_id)
     ctx.db.delete(p)
     audit.record(ctx.db, ctx.tid, ctx.user, "delete", "photo", photo_id, "Photo removed", request=request)
     ctx.db.commit()
@@ -362,6 +366,13 @@ def _check_branches(ctx: Shop, ids: list[int]) -> list[int]:
     return ids
 
 
+def _check_reach(ctx: Shop, ids: list[int] | None) -> None:
+    """Someone limited to some branches can only manage people inside those branches."""
+    mine = ctx.branch_ids()
+    if mine and (not ids or not set(ids) <= set(mine)):
+        raise HTTPException(403, "You can only manage people who work at your own branches.")
+
+
 @router.get("/users")
 def users(ctx: Shop = Depends(need("people.manage"))):
     return [user_out(u) for u in ctx.db.scalars(select(User).where(User.tenant_id == ctx.tid).order_by(User.name))]
@@ -372,6 +383,7 @@ def add_user(body: UserIn, request: Request, ctx: Shop = Depends(need("people.ma
     from foldwell.routes.account import check_limit
     check_limit(ctx, "staff")
     _check_role(ctx, body.role)
+    _check_reach(ctx, body.branch_ids)
     email = clean_email(body.email)
     if ctx.db.scalar(select(User.id).where(User.tenant_id == ctx.tid, User.email == email)):
         raise HTTPException(409, "Someone at this shop already uses that email.")
@@ -398,6 +410,10 @@ def edit_user(user_id: int, body: UserIn, request: Request, ctx: Shop = Depends(
         raise HTTPException(409, "Someone at this shop already uses that email.")
     if u.id == ctx.user.id and (body.role != u.role or not body.is_active):
         raise HTTPException(409, "You can't change your own role or switch yourself off.")
+    if u.id == ctx.user.id and ctx.branch_ids() and set(body.branch_ids) != set(ctx.branch_ids()):
+        raise HTTPException(409, "You can't change which branches you work at. Ask someone who manages every branch.")
+    _check_reach(ctx, u.branch_ids)
+    _check_reach(ctx, body.branch_ids)
     if u.role == "owner" and (body.role != "owner" or not body.is_active):
         owners = ctx.db.scalar(select(func.count(User.id)).where(User.tenant_id == ctx.tid, User.role == "owner",
                                                                  User.is_active, User.id != u.id))
@@ -412,6 +428,8 @@ def edit_user(user_id: int, body: UserIn, request: Request, ctx: Shop = Depends(
             raise HTTPException(422, f"New password: {p}")
         u.password_hash = hash_password(body.password)
         u.must_change_password = True
+        keep = ctx.sess.id if u.id == ctx.user.id else 0
+        ctx.db.execute(delete(AuthSession).where(AuthSession.user_id == u.id, AuthSession.id != keep))
         changes["password"] = ["…", "reset"]
     if changes:
         audit.record(ctx.db, ctx.tid, ctx.user, "update", "user", u.id, f"{u.name} changed", changes, request)

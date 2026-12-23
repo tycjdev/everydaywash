@@ -8,6 +8,7 @@ signed webhook, and only then is the payment recorded.
 import hashlib
 import hmac
 import json
+import logging
 import time
 import urllib.parse
 import urllib.request
@@ -19,10 +20,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from foldwell import audit
+from foldwell.billing_sync import live_invoice, settle_invoice
 from foldwell.config import get_settings
 from foldwell.db import SessionLocal, scope
 from foldwell.locale_data import decimals
-from foldwell.models import Invoice, Order, Payment, PaymentLink, Tenant
+from foldwell.models import CreditEntry, Invoice, InvoiceLine, Order, Payment, PaymentLink, Tenant
+
+log = logging.getLogger("foldwell.payments")
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 API = "https://api.stripe.com/v1/"
@@ -46,6 +50,8 @@ def stripe_call(path: str, data: dict, account: str) -> dict:
         except Exception:
             msg = f"Stripe answered {e.code}."
         raise HTTPException(502, f"The payment provider refused: {msg}") from None
+    except OSError:
+        raise HTTPException(502, "The payment provider can't be reached right now. Try again in a minute.") from None
 
 
 def minor(amount: Decimal, currency: str) -> int:
@@ -86,8 +92,29 @@ def create_order_link(db: Session, t: Tenant, o: Order) -> PaymentLink:
 
 
 def create_invoice_link(db: Session, t: Tenant, inv: Invoice) -> PaymentLink:
+    open_link = db.scalar(select(PaymentLink).where(PaymentLink.invoice_id == inv.id, PaymentLink.status == "open",
+                                                    PaymentLink.amount == inv.total - inv.paid))
+    if open_link:
+        return open_link
     base = get_settings().public_url.rstrip("/")
     return _create(db, t, inv.total - inv.paid, f"{t.name} · invoice {inv.number}", f"{base}/s/{t.slug}/", invoice_id=inv.id)
+
+
+def close_stale_links(db: Session, t: Tenant, order: Order | None = None, invoice: Invoice | None = None) -> None:
+    """Switch off card links that no longer match what is owed, so nobody pays an old amount. Runs after the change
+    itself is saved: if Stripe can't be reached the order is still right, and a late payment becomes store credit."""
+    what, closed = (order, "cancelled") if order is not None else (invoice, "void")
+    mine = PaymentLink.order_id == what.id if order is not None else PaymentLink.invoice_id == what.id
+    owed = Decimal(0) if what.status == closed else what.total - what.paid
+    links = db.scalars(select(PaymentLink).where(mine, PaymentLink.status == "open", PaymentLink.amount != owed)).all()
+    for link in links:
+        try:
+            stripe_call(f"checkout/sessions/{link.provider_ref}/expire", {}, t.stripe_account_id)
+        except HTTPException as e:
+            log.warning("Could not close payment link %s: %s", link.id, e.detail)
+        link.status = "expired"
+    if links:
+        db.commit()
 
 
 def verify(payload: bytes, header: str, secret: str, tolerance: int = 300) -> dict:
@@ -105,20 +132,41 @@ def verify(payload: bytes, header: str, secret: str, tolerance: int = 300) -> di
 
 
 def record_paid(db: Session, link: PaymentLink, reference: str) -> None:
-    """Record a paid link as payments on its order or invoice (db is scoped to the link's shop)."""
+    """Record a paid link on its order or invoice (db is scoped to the link's shop). Money that is no longer owed,
+    because the customer also paid in cash or the order was cancelled, is kept as the customer's store credit."""
     link.status, link.paid_at = "paid", datetime.now(UTC)
+    db.flush()
+    applied, order, inv = Decimal(0), None, None
     if link.order_id:
-        o = db.scalar(select(Order).where(Order.id == link.order_id).with_for_update())
-        amount = min(link.amount, o.total - o.paid)
-        if amount > 0:
-            db.add(Payment(tenant_id=o.tenant_id, branch_id=o.branch_id, order_id=o.id, customer_id=o.customer_id, kind="payment",
-                           method="online", amount=amount, reference=reference[:80], user_name="Online payment"))
-            o.paid += amount
-    elif link.invoice_id:
+        order = db.scalar(select(Order).where(Order.id == link.order_id).with_for_update()
+                          .execution_options(populate_existing=True))
+        if order.status != "cancelled":
+            applied = max(min(link.amount, order.total - order.paid), Decimal(0))
+        if applied > 0:
+            order.paid += applied
+            inv = settle_invoice(db, order)
+            db.add(Payment(tenant_id=order.tenant_id, branch_id=order.branch_id, order_id=order.id,
+                           customer_id=order.customer_id, kind="payment", method="online", amount=applied,
+                           reference=reference[:80], user_name="Online payment", invoice_id=inv.id if inv else None))
+        branch_id, customer_id = order.branch_id, order.customer_id
+    else:
         from foldwell.routes.money import apply_invoice_payment
-        inv = db.scalar(select(Invoice).where(Invoice.id == link.invoice_id).with_for_update())
-        apply_invoice_payment(db, inv, link.amount, "online", reference[:80], None)
-    audit.record(db, link.tenant_id, None, "payment", "payment_link", link.id, f"Paid online: {link.amount} {link.currency}")
+        inv = db.scalar(select(Invoice).where(Invoice.id == link.invoice_id).with_for_update()
+                        .execution_options(populate_existing=True))
+        if inv.status == "open":
+            applied = apply_invoice_payment(db, inv, link.amount, "online", reference[:80], None)
+        customer_id = inv.customer_id
+        branch_id = db.scalar(select(Order.branch_id).join(InvoiceLine, InvoiceLine.order_id == Order.id)
+                              .where(InvoiceLine.invoice_id == inv.id).limit(1))
+    extra = link.amount - applied
+    if extra > 0:
+        db.add(Payment(tenant_id=link.tenant_id, branch_id=branch_id, customer_id=customer_id, kind="payment", method="online",
+                       amount=extra, reference=reference[:80], user_name="Online payment",
+                       note="Paid online but no longer owed, kept as store credit"))
+        db.add(CreditEntry(tenant_id=link.tenant_id, customer_id=customer_id, change=extra, reason="online",
+                           order_id=link.order_id))
+    audit.record(db, link.tenant_id, None, "payment", "payment_link", link.id, f"Paid online: {link.amount} {link.currency}"
+                 + (f"; {extra} was no longer owed and became store credit" if extra > 0 else ""))
 
 
 @router.post("/stripe")
@@ -138,7 +186,14 @@ async def stripe_webhook(request: Request):
         if not link or link.status == "paid":
             return {"ok": True}
         scope(db, link.tenant_id)
-        link = db.scalar(select(PaymentLink).where(PaymentLink.id == link.id).with_for_update())
+        # the same order everyone locks in: invoice, order, then the link
+        if link.order_id:
+            live_invoice(db, link.order_id, lock=True)
+            db.execute(select(Order.id).where(Order.id == link.order_id).with_for_update())
+        else:
+            db.execute(select(Invoice.id).where(Invoice.id == link.invoice_id).with_for_update())
+        link = db.scalar(select(PaymentLink).where(PaymentLink.id == link.id).with_for_update()
+                         .execution_options(populate_existing=True))
         if link.status != "paid":
             record_paid(db, link, obj.get("payment_intent") or obj.get("id"))
             db.commit()

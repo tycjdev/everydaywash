@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import case, func, select
 
 from foldwell.auth import Shop, need
-from foldwell.common import num
+from foldwell.common import csv_safe, num
 from foldwell.locale_data import zone
 from foldwell.models import Branch, Customer, Order, OrderLine, Payment, User
 
@@ -36,7 +36,7 @@ def _csv(name: str, header: list[str], rows: list[list]) -> Response:
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(header)
-    w.writerows(rows)
+    w.writerows([csv_safe(v) for v in r] for r in rows)
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 

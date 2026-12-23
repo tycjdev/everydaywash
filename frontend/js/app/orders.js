@@ -253,6 +253,8 @@ export async function detail({ id }, el) {
   const reload = () => detail({ id }, el);
   const closed = ['completed', 'cancelled'].includes(o.status);
   const nxt = nextStatus(o);
+  const canMove = (s) => can('orders.status') && (can('orders.view') || (o.fulfilment === 'delivery' && ['out_for_delivery', 'completed'].includes(s)));
+  const customerLink = (label) => (can('customers.view') ? h('a', { href: `#/customers/${o.customer.id}` }, label) : h('span', label));
   const tools = [
     h('button', { onclick: () => printOrder(o, 'ticket') }, svg(ICONS.print), 'Ticket'),
     h('button', { onclick: () => printOrder(o, 'tags') }, svg(ICONS.tag), `Tags (${o.tags.length})`),
@@ -262,11 +264,11 @@ export async function detail({ id }, el) {
     o.balance > 0 && o.status !== 'cancelled' && o.packages?.length && can('payments.take') ? h('button', { onclick: async () => { if (await packageModal(o)) reload(); } }, 'Use package') : null,
     o.balance > 0 && o.status !== 'cancelled' && app.shop.online_payments_ready && app.shop.stripe_account_id && can('payments.take')
       ? h('button', { onclick: () => linkModal(o) }, 'Payment link') : null,
-    nxt && can('orders.status') ? h('button', { class: 'primary', onclick: async () => { if (await changeStatus(o, nxt)) reload(); } }, `Mark ${STATUS[nxt].toLowerCase()}`) : null,
+    nxt && canMove(nxt) ? h('button', { class: 'primary', onclick: async () => { if (await changeStatus(o, nxt)) reload(); } }, `Mark ${STATUS[nxt].toLowerCase()}`) : null,
   ];
   const stepper = h('div', { class: 'stepper' }, FLOW.filter((s) => s !== 'out_for_delivery' || o.fulfilment === 'delivery').map((s) => {
     const done = o.status !== 'cancelled' && FLOW.indexOf(s) <= FLOW.indexOf(o.status);
-    return h('button', { class: `step${done ? ' done' : ''}${s === o.status ? ' now' : ''}`, disabled: !can('orders.status') || s === o.status || o.status === 'cancelled',
+    return h('button', { class: `step${done ? ' done' : ''}${s === o.status ? ' now' : ''}`, disabled: !canMove(s) || s === o.status || o.status === 'cancelled',
       title: `Set to ${STATUS[s]}`, onclick: async () => { if (await changeStatus(o, s)) reload(); } }, STATUS[s]);
   }));
   const money = h('div', { class: 'totals' },
@@ -295,8 +297,8 @@ export async function detail({ id }, el) {
   const cancelBtn = !closed && can('orders.cancel') ? h('button', { class: 'small danger', onclick: async () => { if (await cancelModal(o)) reload(); } }, 'Cancel order') : null;
 
   clear(el,
-    h('div', { class: 'crumbs' }, h('a', { href: '#/orders' }, 'Orders'), ' / ', o.ticket),
-    pageHead(h('span', o.ticket, ' ', statusBadge(o)), h('span', h('a', { href: `#/customers/${o.customer.id}` }, o.customer.name), ` · ${o.branch.name} · received ${f.dateTime(o.received_at)}`), ...tools),
+    h('div', { class: 'crumbs' }, can('orders.view') ? h('a', { href: '#/orders' }, 'Orders') : h('a', { href: '#/my-route' }, 'My route'), ' / ', o.ticket),
+    pageHead(h('span', o.ticket, ' ', statusBadge(o)), h('span', customerLink(o.customer.name), ` · ${o.branch.name} · received ${f.dateTime(o.received_at)}`), ...tools),
     o.status === 'cancelled' ? alertBox('warn', `Cancelled ${f.dateTime(o.cancelled_at)}: ${o.cancel_reason}`) : null,
     h('div', { class: 'stack' },
       stepper,
@@ -330,7 +332,7 @@ export async function detail({ id }, el) {
             o.notes ? h('div', h('div', { class: 'muted small' }, 'From the customer'), o.notes) : null,
             o.internal_notes ? h('div', h('div', { class: 'muted small' }, 'Internal'), o.internal_notes) : null)) : null,
           card('Customer', h('div', { class: 'stack', style: { gap: '6px' } },
-            h('a', { href: `#/customers/${o.customer.id}` }, h('b', o.customer.name)),
+            customerLink(h('b', o.customer.name)),
             o.customer.phone ? h('a', { href: `tel:${o.customer.phone}` }, o.customer.phone_display) : null,
             o.customer.email ? h('a', { href: `mailto:${o.customer.email}` }, o.customer.email) : null,
             Object.entries(o.customer.preferences || {}).map(([k, v]) => h('div', { class: 'small' }, h('span', { class: 'muted' }, `${k}: `), v)),
@@ -346,17 +348,17 @@ function extraCards(o, reload) {
   if (o.on_account || o.invoice) {
     out.push(card('Billing', h('div', { class: 'stack', style: { gap: '6px' } },
       o.on_account ? h('div', badge('On account', 'info'), ' handed over, billed on the customer’s invoice') : null,
-      o.invoice ? h('div', 'Invoice ', h('a', { href: `#/invoices/${o.invoice.id}` }, o.invoice.number), ` · ${o.invoice.status}`) : null)));
+      o.invoice ? h('div', 'Invoice ', can('reports.view') ? h('a', { href: `#/invoices/${o.invoice.id}` }, o.invoice.number) : o.invoice.number, ` · ${o.invoice.status}`) : null)));
   }
   // sent out to a partner (dry-cleaning plant, tailor)
   const partnerBody = h('div', { class: 'stack', style: { gap: '8px' } });
   if (o.at_partner) {
     partnerBody.append(h('div', 'At ', h('b', o.partner.name), ` since ${f.dateTime(o.sent_out_at)}`),
-      can('orders.status') ? h('button', { class: 'small', onclick: () => act(`/orders/${o.id}/back`) }, 'Back from partner') : null);
+      can('orders.edit') ? h('button', { class: 'small', onclick: () => act(`/orders/${o.id}/back`) }, 'Back from partner') : null);
   } else if (o.partner) {
     partnerBody.append(h('div', { class: 'muted small' }, `Was at ${o.partner.name}, back ${f.dateTime(o.returned_at)}`));
   }
-  if (!o.at_partner && !closed && can('orders.status')) {
+  if (!o.at_partner && !closed && can('orders.edit')) {
     partnerBody.append(h('button', { class: 'small', onclick: () => sendOutModal(o, reload) }, 'Send to a partner'));
   }
   if (partnerBody.childElementCount) out.push(card('Partner', partnerBody));

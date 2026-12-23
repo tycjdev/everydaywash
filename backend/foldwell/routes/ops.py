@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from foldwell import audit
 from foldwell.auth import Shop, need, shop_cookie, signed_in, start_session
-from foldwell.common import clean_email, clean_text, iso, login_throttle, num
+from foldwell.common import clean_email, clean_text, csv_safe, iso, login_throttle, num
 from foldwell.locale_data import normalize_phone, zone
 from foldwell.models import Branch, Machine, MachineLoad, Order, Partner, Supply, SupplyMove, TimeEntry, User
 from foldwell.security import hash_password, verify_password
@@ -96,6 +96,7 @@ def edit_machine(machine_id: int, body: MachineIn, request: Request, ctx: Shop =
     m = ctx.db.get(Machine, machine_id)
     if not m:
         raise HTTPException(404, "No such machine.")
+    _branch_ok(ctx, m.branch_id)
     data = _machine_data(ctx, body, m)
     if not ctx.can("branches.edit"):  # counter staff may only report a machine broken or fixed
         data = {"status": data["status"], "notes": data["notes"]}
@@ -132,6 +133,8 @@ def start_load(machine_id: int, body: LoadIn, request: Request, ctx: Shop = Depe
             raise HTTPException(404, f"No order matches “{body.ticket.strip()}”.")
     if o and o.status in ("completed", "cancelled"):
         raise HTTPException(409, "That order is closed.")
+    if o and o.branch_id != m.branch_id:
+        raise HTTPException(409, "That order is at another branch. Check the ticket number.")
     load = MachineLoad(tenant_id=ctx.tid, machine_id=m.id, order_id=o.id if o else None, cycle=clean_text(body.cycle, 60, "Cycle"),
                        user_id=ctx.user.id)
     ctx.db.add(load)
@@ -153,6 +156,7 @@ def finish_load(machine_id: int, request: Request, ctx: Shop = Depends(need("mac
     m = ctx.db.scalar(select(Machine).where(Machine.id == machine_id).with_for_update())
     if not m:
         raise HTTPException(404, "No such machine.")
+    _branch_ok(ctx, m.branch_id)
     load = ctx.db.scalar(select(MachineLoad).where(MachineLoad.machine_id == m.id, MachineLoad.ended_at.is_(None)))
     if load:
         load.ended_at = datetime.now(UTC)
@@ -168,6 +172,7 @@ def machine_history(machine_id: int, ctx: Shop = Depends(need("orders.view"))):
     m = ctx.db.get(Machine, machine_id)
     if not m:
         raise HTTPException(404, "No such machine.")
+    _branch_ok(ctx, m.branch_id)
     rows = ctx.db.execute(select(MachineLoad, Order.number).join(Order, MachineLoad.order_id == Order.id, isouter=True)
                           .where(MachineLoad.machine_id == m.id).order_by(MachineLoad.started_at.desc()).limit(100)).all()
     return [{"started_at": iso(ld.started_at), "ended_at": iso(ld.ended_at), "cycle": ld.cycle,
@@ -219,6 +224,7 @@ def edit_supply(supply_id: int, body: SupplyIn, request: Request, ctx: Shop = De
     s = ctx.db.get(Supply, supply_id)
     if not s:
         raise HTTPException(404, "No such supply.")
+    _branch_ok(ctx, s.branch_id)
     changes = audit.diff(s, {"name": clean_text(body.name, 120, "Name", True), "unit": clean_text(body.unit, 20, "Unit", True),
                              "reorder_at": body.reorder_at, "unit_cost": body.unit_cost})
     if changes:
@@ -238,6 +244,7 @@ def move_supply(supply_id: int, body: MoveIn, request: Request, ctx: Shop = Depe
     s = ctx.db.scalar(select(Supply).where(Supply.id == supply_id).with_for_update())
     if not s:
         raise HTTPException(404, "No such supply.")
+    _branch_ok(ctx, s.branch_id)
     if body.reason not in ("received", "used", "waste", "count"):
         raise HTTPException(422, "Pick received, used, waste or count.")
     change = body.qty if body.reason == "received" else (body.qty - s.on_hand if body.reason == "count" else -body.qty)
@@ -253,6 +260,10 @@ def move_supply(supply_id: int, body: MoveIn, request: Request, ctx: Shop = Depe
 
 @router.get("/supplies/{supply_id}/moves")
 def supply_moves(supply_id: int, ctx: Shop = Depends(need("supplies.manage"))):
+    s = ctx.db.get(Supply, supply_id)
+    if not s:
+        raise HTTPException(404, "No such supply.")
+    _branch_ok(ctx, s.branch_id)
     rows = ctx.db.execute(select(SupplyMove, User.name).join(User, SupplyMove.user_id == User.id, isouter=True)
                           .where(SupplyMove.supply_id == supply_id).order_by(SupplyMove.at.desc()).limit(100)).all()
     return [{"at": iso(m.at), "change": num(m.change), "reason": m.reason, "user_name": n} for m, n in rows]
@@ -379,11 +390,12 @@ def timesheet(start: date, end: date, user_id: int | None = None, format: str = 
         w = csv.writer(buf)
         w.writerow(["Person", "Clock in", "Clock out", "Hours", "Note"])
         for e, u in rows:
-            w.writerow([u.name, e.clock_in.astimezone(z).strftime("%Y-%m-%d %H:%M"),
-                        e.clock_out.astimezone(z).strftime("%Y-%m-%d %H:%M") if e.clock_out else "", _hours(e, now), e.note or ""])
+            w.writerow([csv_safe(u.name), e.clock_in.astimezone(z).strftime("%Y-%m-%d %H:%M"),
+                        e.clock_out.astimezone(z).strftime("%Y-%m-%d %H:%M") if e.clock_out else "", _hours(e, now),
+                        csv_safe(e.note or "")])
         w.writerow([])
         for name, h in totals.items():
-            w.writerow([name, "", "Total", h, ""])
+            w.writerow([csv_safe(name), "", "Total", h, ""])
         return Response(buf.getvalue(), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="hours-{start}-{end}.csv"'})
     return {"entries": entries, "totals": [{"user_name": k, "hours": v} for k, v in totals.items()]}

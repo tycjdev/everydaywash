@@ -26,15 +26,18 @@ ALL_PERMS = {
     "orders.complete_unpaid", "payments.take", "payments.refund", "customers.view", "customers.edit",
     "catalog.edit", "branches.edit", "people.manage", "settings.edit", "reports.view", "audit.view",
     "deliveries.manage", "deliveries.drive", "machines.use", "supplies.manage", "messages.manage",
+    "payments.counter", "orders.own",
 }
 COUNTER = {"orders.view", "orders.create", "orders.edit", "orders.status", "payments.take", "customers.view",
-           "customers.edit", "deliveries.manage", "machines.use", "supplies.manage"}
+           "customers.edit", "deliveries.manage", "machines.use", "supplies.manage", "payments.counter"}
 # What each role may do. The web pages read this too, so buttons match the server.
 PERMISSIONS: dict[str, set[str]] = {
     "owner": ALL_PERMS,
     "manager": ALL_PERMS - {"settings.edit"},
     "staff": COUNTER,
-    "driver": {"orders.view", "orders.status", "payments.take", "customers.view", "deliveries.drive"},
+    # orders.own: only the orders on their own routes. payments.take without payments.counter: money on those
+    # orders, but no cash-up, packages or invoices.
+    "driver": {"orders.own", "orders.status", "payments.take", "deliveries.drive"},
 }
 # Drivers move orders only along the delivery part of the flow.
 DRIVER_STATUSES = {"out_for_delivery", "completed"}
@@ -139,7 +142,8 @@ def shop_context(slug: str, request: Request, db: Session = Depends(get_db)) -> 
     return ctx
 
 
-def signed_in(ctx: Shop = Depends(shop_context)) -> Shop:
+def signed_in_any(ctx: Shop = Depends(shop_context)) -> Shop:
+    """Signed in, even if the first password still has to be changed (only the change-password page uses this)."""
     if ctx.user is None:
         raise HTTPException(401, "Please sign in.")
     if ctx.tenant.status != "active":
@@ -147,11 +151,17 @@ def signed_in(ctx: Shop = Depends(shop_context)) -> Shop:
     return ctx
 
 
-def need(perm: str):
-    """Dependency: signed in to this shop with this permission."""
+def signed_in(ctx: Shop = Depends(signed_in_any)) -> Shop:
+    if ctx.user.must_change_password:
+        raise HTTPException(403, "Choose your own password first.")
+    return ctx
+
+
+def need(*perms: str):
+    """Dependency: signed in to this shop with this permission (or any one of several)."""
 
     def dep(ctx: Shop = Depends(signed_in)) -> Shop:
-        if not can(ctx.user, perm):
+        if not any(can(ctx.user, p) for p in perms):
             raise HTTPException(403, "Your role can't do that. Ask the shop owner or a manager if you need it.")
         return ctx
 

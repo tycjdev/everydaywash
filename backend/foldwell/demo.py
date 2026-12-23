@@ -1,4 +1,4 @@
-"""Demo data: two working shops in different countries, more laundromats on the map, and a platform admin.
+"""Demo data: two working shops, TYCJdev Laundry and Rinse & Repeat, more laundromats on the map, and a platform admin.
 
 Run with `python -m foldwell.cli demo` (or FOLDWELL_DEMO=true). It does nothing if the demo shops exist.
 Every name, address and phone number here is made up.
@@ -71,33 +71,33 @@ def week(o, c, sat=None, sun=None):
 
 # slug, name, country, currency, locale, tz, unit, tax name, rate, incl, colour, photo set, prices, branches
 SHOPS = [
-    dict(slug="bubble-lane", name="Bubble Lane Laundry", country="PH", currency="PHP", locale="en-PH",
-         tz="Asia/Manila", unit="kg", tax=("VAT", 12, True), color="#0e7490", photos=1, prefix="BL-",
-         prices={"WF": 65, "WFX": 85, "DEL": 120, "DC-SH": 150, "DC-TR": 180, "DC-SU": 450, "DC-DR": 350, "IR": 35,
-                 "BD-CO": 350, "BD-SH": 180, "SHOE": 450, "SS-W": 60, "SS-D": 60, "AO-SOFT": 15, "AO-STAIN": 50,
-                 "AO-HANG": 10}, min_wf=3,
+    dict(slug="tycjdev", name="TYCJdev Laundry", country="US", currency="USD", locale="en-US",
+         tz="America/Los_Angeles", unit="lb", tax=("Sales tax", D("10.35"), False), color="#7d2450", photos=1, prefix="TY-",
+         prices={"WF": D("2.00"), "WFX": D("2.75"), "DEL": D("3.75"), "DC-SH": D("4.50"), "DC-TR": D("8.50"),
+                 "DC-SU": D("18.00"), "DC-DR": D("14.00"), "IR": D("3.00"), "BD-CO": D("32.00"), "BD-SH": D("14.00"),
+                 "SHOE": D("20.00"), "SS-W": D("5.00"), "SS-D": D("3.50"), "AO-SOFT": D("1.50"), "AO-STAIN": D("2.50"),
+                 "AO-HANG": D("0.25")}, min_wf=10,
          branches=[
-             dict(name="Makati – Poblacion", code="MKT", city="Makati", region="Metro Manila", postal="1210",
-                  line1="88 Kalayaan Avenue", lat=14.5657, lng=121.0302, phone="+63 2 8555 0101",
+             dict(name="Capitol Hill", code="CAP", city="Seattle", region="WA", postal="98122",
+                  line1="1420 E Pine St", lat=47.6150, lng=-122.3130, phone="+1 206 555 0101",
                   hours=every_day("07:00", "21:00"), self_service=True, pickup_delivery=True,
-                  delivery_note="Free pickup and delivery in Makati for orders over ₱500.",
+                  delivery_note="Free pickup and delivery on Capitol Hill for orders over $40.",
                   desc="Drop-off wash & fold, dry cleaning and self-service machines. Same-day service when you drop off before 10 am."),
-             dict(name="Quezon City – Maginhawa", code="QC", city="Quezon City", region="Metro Manila", postal="1101",
-                  line1="120 Maginhawa Street, Teachers Village", lat=14.6449, lng=121.0607, phone="+63 2 8555 0102",
+             dict(name="Ballard", code="BAL", city="Seattle", region="WA", postal="98107",
+                  line1="5300 Ballard Ave NW", lat=47.6665, lng=-122.3845, phone="+1 206 555 0102",
                   hours=every_day("08:00", "20:00"), self_service=False, pickup_delivery=True,
-                  desc="Wash & fold and dry cleaning near UP Diliman."),
-             dict(name="Cebu – IT Park", code="CEB", city="Cebu City", region="Cebu", postal="6000",
-                  line1="Ground floor, 2 Salinas Drive, Lahug", lat=10.3297, lng=123.9058, phone="+63 32 555 0103",
+                  desc="Wash & fold and dry cleaning, a short walk from the Sunday market."),
+             dict(name="Fremont", code="FRE", city="Seattle", region="WA", postal="98103",
+                  line1="3500 Fremont Ave N", lat=47.6510, lng=-122.3500, phone="+1 206 555 0103",
                   hours=week("07:00", "22:00", ["08:00", "22:00"], ["09:00", "18:00"]), self_service=True,
-                  pickup_delivery=False, desc="Open late for the IT Park crowd. Self-service washers and dryers."),
+                  pickup_delivery=False, desc="Open late, with self-service washers and dryers."),
          ],
-         staff=[("owner", "Olivia Reyes", "owner@bubblelane.demo", None), ("manager", "Marco Santos", "manager@bubblelane.demo", None),
-                ("staff", "Carla Dizon", "counter@bubblelane.demo", ["MKT"]), ("driver", "Dodong Villanueva", "driver@bubblelane.demo", None)],
-         customers=["Maria Clara Santos", "Jose Rizal Mercado", "Andrea Lim", "Paolo Garcia", "Bea Alonzo-Cruz",
-                    "Miguel Tan", "Patricia Ramos", "Kevin Uy", "Angelica Bautista", "Rafael Mendoza", "Joy Villareal",
-                    "Carlo Aquino", "Nina Fernandez", "Gabriel Torres", "Sofia Navarro", "Luis Manalo",
-                    "Hannah Gomez", "Enzo Pascual", "Dana Lopez", "Rico Domingo"],
-         phone=lambda i: f"+63917{5550100 + i:07d}", business_list="Condo partners"),
+         staff=[("owner", "Olivia Reyes", "owner@tycjdev.demo", None), ("manager", "Marco Santos", "manager@tycjdev.demo", None),
+                ("staff", "Carla Dixon", "counter@tycjdev.demo", ["CAP"]), ("driver", "Dan Villanueva", "driver@tycjdev.demo", None)],
+         customers=["Maria Santos", "Joe Mercer", "Andrea Lim", "Paul Garcia", "Beth Alvarez", "Miguel Tan", "Patricia Ramos",
+                    "Kevin Young", "Angela Bishop", "Rafael Mendoza", "Joy Whitaker", "Carl Nguyen", "Nina Fernandez",
+                    "Gabriel Torres", "Sofia Novak", "Luis Moreno", "Hannah Gomez", "Enzo Pascal", "Dana Lopez", "Rick Sanders"],
+         phone=lambda i: f"+1206555{120 + i:04d}", business_list="Hotels & gyms"),
     dict(slug="rinse-repeat", name="Rinse & Repeat Laundromat", country="US", currency="USD", locale="en-US",
          tz="America/Chicago", unit="lb", tax=("Sales tax", D("8.25"), False), color="#c2410c", photos=2, prefix="RR-",
          prices={"WF": D("1.89"), "WFX": D("2.49"), "DEL": D("3.50"), "DC-SH": D("3.99"), "DC-TR": D("7.50"),
@@ -125,6 +125,9 @@ SHOPS = [
 
 # More laundromats around the world, on the map only (their owners have random passwords).
 LISTED = [
+    ("bubble-lane", "Bubble Lane Laundry", "PH", "PHP", "en-PH", "Asia/Manila", "kg", ("VAT", 12, True), "#0e7490", 1,
+     dict(city="Makati", region="Metro Manila", postal="1210", line1="88 Kalayaan Avenue", lat=14.5657, lng=121.0302,
+          phone="+63 2 8555 0101", hours=every_day("07:00", "21:00"), self_service=True, pickup_delivery=True), {}),
     ("alfama-lavandaria", "Lavandaria Alfama", "PT", "EUR", "pt-PT", "Europe/Lisbon", "kg", ("IVA", 23, True), "#1d4ed8", 3,
      dict(city="Lisboa", postal="1100-341", line1="Rua dos Remédios 54", lat=38.7121, lng=-9.1281,
           phone="+351 21 555 0101", hours=week("08:00", "20:00", ["09:00", "14:00"]), self_service=True),
@@ -301,7 +304,7 @@ def _orders(db, t, spec, branches, staff, customers, rnd):
             for at_, amount in pays:
                 if amount > 0:
                     db.add(Payment(tenant_id=t.id, branch_id=b.id, order_id=o.id, customer_id=c.id, kind="payment",
-                                   method=rnd.choice(["cash", "cash", "card", "ewallet"] if t.country == "PH" else ["card", "card", "cash"]),
+                                   method=rnd.choice(["card", "card", "cash", "ewallet"]),
                                    amount=amount, at=at_, user_id=counter.id, user_name=counter.name))
                     o.paid += amount
     db.add(Counter(tenant_id=t.id, name="order", value=number))
@@ -343,7 +346,7 @@ def _main_shop(db, spec, rnd):
         db.add(PriceListItem(tenant_id=t.id, price_list_id=pl.id, service_id=services[code].id,
                              price=money(services[code].price * D("0.85"), t.currency)))
     customers = []
-    streets = (["Jupiter St", "Kalayaan Ave", "Maginhawa St", "Salcedo St", "Gorordo Ave"] if t.country == "PH"
+    streets = (["Bellevue Ave E", "E Olive Way", "12th Ave", "Summit Ave E", "E John St"] if t.slug == "tycjdev"
                else ["Elizabeth St", "Duval St", "Avenue B", "W Mary St", "Speedway"])
     prefs = [{}, {"detergent": "Hypoallergenic", "fold": "Shirts on hangers"}, {"softener": "No softener"},
              {"water": "Cold wash only"}, {}]
@@ -364,7 +367,6 @@ def _main_shop(db, spec, rnd):
 
 def _extras(db, t, branches, staff, customers, rnd):
     """The second wave of features, so every screen has something in it."""
-    ph = t.country == "PH"
     now = datetime.now(UTC)
     z = zone(t.timezone)
     today = now.astimezone(z).date()
@@ -372,22 +374,22 @@ def _extras(db, t, branches, staff, customers, rnd):
     t.notify_sms = t.notify_email = True
     t.notify_events = ["received", "ready", "out_for_delivery", "completed", "reminder", "booking"]
     t.loyalty_enabled = True
-    t.loyalty_spend_per_point, t.loyalty_point_value = (D(100), D(1)) if ph else (D(1), D("0.05"))
+    t.loyalty_spend_per_point, t.loyalty_point_value = D(1), D("0.05")
     t.email_verified_at = now
     db.add_all([
         PromoCode(tenant_id=t.id, code="WELCOME10", description="10% off a first order", kind="percent", value=D(10),
                   once_per_customer=True, max_uses=500),
-        PromoCode(tenant_id=t.id, code="RAINYDAY" if ph else "SPRING5", description="Weekday treat", kind="amount",
-                  value=D(50) if ph else D(5), min_total=D(300) if ph else D(25), ends_on=today + timedelta(days=60)),
+        PromoCode(tenant_id=t.id, code="SPRING5", description="Weekday treat", kind="amount",
+                  value=D(5), min_total=D(25), ends_on=today + timedelta(days=60)),
     ])
     db.add_all([
-        Package(tenant_id=t.id, name="10 kg wash & fold bundle" if ph else "50 lb wash & fold bundle",
-                price=D(550) if ph else D(70), quota_qty=D(10) if ph else D(50), quota_unit=t.weight_unit, valid_days=90),
-        Package(tenant_id=t.id, name="Prepaid 1,000 credit" if ph else "Prepaid $100 credit", price=D(900) if ph else D(90),
-                credit_amount=D(1000) if ph else D(100), valid_days=None),
+        Package(tenant_id=t.id, name="50 lb wash & fold bundle",
+                price=D(70), quota_qty=D(50), quota_unit=t.weight_unit, valid_days=90),
+        Package(tenant_id=t.id, name="Prepaid $100 credit", price=D(90),
+                credit_amount=D(100), valid_days=None),
     ])
     db.add_all([
-        Partner(tenant_id=t.id, name="Metro Dry Cleaning Plant" if ph else "Capital Cleaners Plant", kind="plant",
+        Partner(tenant_id=t.id, name="Capital Cleaners Plant", kind="plant",
                 phone=None, notes="Collects Tuesdays and Fridays"),
         Partner(tenant_id=t.id, name="Stitch & Mend", kind="tailor", notes="Hems and zips, 3 days"),
     ])
@@ -399,10 +401,10 @@ def _extras(db, t, branches, staff, customers, rnd):
         for i in range(1, 4):
             db.add(Machine(tenant_id=t.id, branch_id=b.id, code=f"D{i}", kind="dryer", make_model="Huebsch 30 lb stack",
                            capacity_kg=D(14), status="available"))
-        for name, unit, on_hand, reorder, cost in (("Detergent", "L", 42, 20, D(95) if ph else D(4)),
-                                                   ("Fabric softener", "L", 8, 10, D(80) if ph else D(3.5)),
-                                                   ("Laundry bags", "pcs", 160, 50, D(6) if ph else D("0.2")),
-                                                   ("Hangers", "pcs", 300, 100, D(3) if ph else D("0.1"))):
+        for name, unit, on_hand, reorder, cost in (("Detergent", "L", 42, 20, D(4)),
+                                                   ("Fabric softener", "L", 8, 10, D(3.5)),
+                                                   ("Laundry bags", "pcs", 160, 50, D("0.2")),
+                                                   ("Hangers", "pcs", 300, 100, D("0.1"))):
             db.add(Supply(tenant_id=t.id, branch_id=b.id, name=name, unit=unit, on_hand=D(on_hand), reorder_at=D(reorder),
                           unit_cost=cost))
     db.flush()
@@ -448,7 +450,7 @@ def _extras(db, t, branches, staff, customers, rnd):
         db.add(TimeEntry(tenant_id=t.id, user_id=u.id, branch_id=main.id, clock_in=now - timedelta(hours=rnd.randint(2, 5))))
     db.add(TimeEntry(tenant_id=t.id, user_id=counter.id, branch_id=main.id, clock_in=now - timedelta(days=1, hours=9),
                      clock_out=now - timedelta(days=1, hours=1)))
-    db.add(Campaign(tenant_id=t.id, name="Rainy season blanket deal" if ph else "Comforter cleaning week", channel="sms",
+    db.add(Campaign(tenant_id=t.id, name="Comforter cleaning week", channel="sms",
                     body="Hi {first_name}, comforters and blankets are 20% off at {shop} this week.", audience="all",
                     user_name=manager.name))
     for u in staff:

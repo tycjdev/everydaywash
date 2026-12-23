@@ -58,13 +58,13 @@ const NAV = [
     ['pickups', 'Pickups & deliveries', 'truck', 'deliveries.manage'], ['my-route', 'My route', 'route', 'deliveries.drive']] },
   { group: 'Floor', items: [['machines', 'Machines', 'washer', 'machines.use'], ['supplies', 'Supplies', 'bottle', 'supplies.manage'],
     ['partners', 'Partners', 'handshake', 'catalog.edit']] },
-  { group: 'Money', items: [['cash-up', 'Cash-up', 'till', 'payments.take'], ['invoices', 'Invoices', 'invoice', 'reports.view'],
+  { group: 'Money', items: [['cash-up', 'Cash-up', 'till', 'payments.counter'], ['invoices', 'Invoices', 'invoice', 'reports.view'],
     ['reports', 'Reports', 'chart', 'reports.view']] },
-  { group: 'Prices', items: [['services', 'Services & prices', 'tag'], ['price-lists', 'Price lists', 'pricelist', 'catalog.edit'],
+  { group: 'Prices', items: [['services', 'Services & prices', 'tag', 'orders.view'], ['price-lists', 'Price lists', 'pricelist', 'catalog.edit'],
     ['promos', 'Promo codes', 'percent', 'catalog.edit'], ['packages', 'Packages', 'gift', 'catalog.edit']] },
   { group: 'Customers', items: [['messages', 'Messages', 'mail', 'messages.manage'], ['campaigns', 'Campaigns', 'megaphone', 'messages.manage'],
     ['reviews', 'Reviews', 'star', 'orders.view']] },
-  { group: 'Shop', items: [['branches', 'Branches', 'store'], ['people', 'People', 'user', 'people.manage'], ['hours', 'Staff hours', 'calendar', 'people.manage'],
+  { group: 'Shop', items: [['branches', 'Branches', 'store', 'orders.view'], ['people', 'People', 'user', 'people.manage'], ['hours', 'Staff hours', 'calendar', 'people.manage'],
     ['settings', 'Settings', 'gear', 'settings.edit'], ['audit', 'Audit log', 'audit', 'audit.view']] },
 ];
 
@@ -107,8 +107,9 @@ function buildShell() {
       const r = await api.get('/scan', { code });
       scanInput.value = '';
       go(`orders/${r.id}`);
-    } catch {
+    } catch (err) {
       scanInput.value = '';
+      if (!can('orders.view')) { toast(err.message, true); return; }
       go(`orders?q=${encodeURIComponent(code)}`);
     }
   });
@@ -144,12 +145,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && shell?.classList.contains('menu-open')) { openMenu(false); shell.querySelector('.top .menu').focus(); }
 });
 
-// Folded cloth, drawn large, beside the sign-in form.
-const FOLD = '<svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M130 0h470L470 215H275z" fill="#fff"/><path d="M130 0v520h145V215z" fill="#ffc48a"/><path d="M275 300h260L425 480H275z" fill="#fff"/><path d="M130 520h145v26H130z" fill="#e9a765"/></svg>';
+// The logo, drawn large, beside the sign-in form: the sun coming up behind the water in a washer door.
+const ART = '<svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><clipPath id="door"><circle cx="300" cy="300" r="196"/></clipPath></defs><circle cx="300" cy="300" r="244" fill="none" stroke="#fff" stroke-width="44"/><g clip-path="url(#door)"><circle cx="300" cy="262" r="104" fill="#ffc48a"/><path d="M60 344c60-44 120-44 180 0s120 44 180 0 120-44 180 0v256H60z" fill="#fff"/><path d="M0 404c60-40 120-40 180 0s120 40 180 0 120-40 180 0 60 20 60 20v176H0z" fill="#f0dfe7"/></g></svg>';
 
 function authShell(...kids) {
   return h('div', { class: 'auth' },
-    h('div', { class: 'fold' }, svg(FOLD), h('h2', 'From the counter to the last fold.'),
+    h('div', { class: 'art' }, svg(ART), h('h2', 'A good wash day, every day.'),
       h('p', 'Tickets, machines, deliveries and money for your laundry shop, in one place.')),
     h('div', { class: 'box' }, ...kids));
 }
@@ -195,7 +196,8 @@ async function route() {
   if (app.user.must_change_password) return shop.forcePassword(root, start);
   if (!shell || !document.body.contains(shell)) buildShell();
   openMenu(false);
-  const { path, query } = currentPath();
+  const { path: asked, query } = currentPath();
+  const path = !asked && !can('orders.view') ? 'my-route' : asked; // a driver's day starts with their route
   const [fn, params] = match(path);
   for (const a of shell.querySelectorAll('.nav a')) {
     const p = a.dataset.path;
@@ -269,16 +271,16 @@ function signIn(message) {
     busy(btn, async () => begin(await api.post('/auth/login', { email: email.value, password: pw.value })), err);
   });
   const demo = DEMO[SLUG];
-  const demoBox = demo ? h('div', { class: 'demo' }, 'This is a demo shop. Look around as:', h('div', { class: 'who' }, Object.entries(demo).map(([role, addr]) =>
+  const demoBox = demo ? h('div', { class: 'demo' }, 'This is a sample shop for trying the staff side. Pick a job and you’re signed in, no password needed:', h('div', { class: 'who' }, Object.entries(demo).map(([role, addr]) =>
     h('button', { type: 'button', onclick: () => { email.value = addr; pw.value = 'Demo-laundry-1'; form.requestSubmit(btn); } }, ROLE_LABEL[role])))) : null;
   authPage('Staff sign-in',
     form, demoBox, h('p', { class: 'muted small', style: { marginTop: '16px', marginBottom: 0 } },
-      h('a', { href: '#/forgot' }, 'Forgot your password?'), ' · ', h('a', { href: '/' }, 'Foldwell home')));
+      h('a', { href: '#/forgot' }, 'Forgot your password?'), ' · ', h('a', { href: '/' }, 'Find a laundromat')));
   if (window.innerWidth > 860) email.focus();
 }
 
 const DEMO = {
-  'bubble-lane': { owner: 'owner@bubblelane.demo', manager: 'manager@bubblelane.demo', staff: 'counter@bubblelane.demo', driver: 'driver@bubblelane.demo' },
+  tycjdev: { owner: 'owner@tycjdev.demo', manager: 'manager@tycjdev.demo', staff: 'counter@tycjdev.demo', driver: 'driver@tycjdev.demo' },
   'rinse-repeat': { owner: 'owner@rinserepeat.demo', manager: 'manager@rinserepeat.demo', staff: 'counter@rinserepeat.demo', driver: 'driver@rinserepeat.demo' },
 };
 

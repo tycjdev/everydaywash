@@ -12,8 +12,9 @@ from sqlalchemy.orm import selectinload
 
 from foldwell import audit, notify, pricing
 from foldwell.auth import DRIVER_STATUSES, Shop, need, signed_in
-from foldwell.balances import credit_balance
+from foldwell.balances import credit_balance, lock_customer
 from foldwell.barcode import code128_svg, qr_svg
+from foldwell.billing_sync import live_invoice, settle_invoice
 from foldwell.common import clean_text, iso, num
 from foldwell.config import get_settings
 from foldwell.hours import ready_by
@@ -30,13 +31,16 @@ from foldwell.models import (
     OrderLine,
     OrderTag,
     Payment,
+    Pickup,
     PriceList,
     PriceListItem,
     PromoCode,
+    Route,
     Service,
     TaxRate,
     TurnaroundOption,
 )
+from foldwell.online_payments import close_stale_links
 from foldwell.routes.customers import next_number
 from foldwell.views import address_line
 
@@ -64,15 +68,31 @@ def _allowed_branch(ctx: Shop, branch_id: int) -> None:
         raise HTTPException(403, "You work at other branches. Ask a manager to add this branch for you.")
 
 
+def _on_my_route(ctx: Shop, order_id: int) -> bool:
+    return bool(ctx.db.scalar(select(Pickup.id).join(Route, Pickup.route_id == Route.id).where(
+        Pickup.order_id == order_id, Pickup.status != "cancelled", Route.driver_id == ctx.user.id).limit(1)))
+
+
 def _order(ctx: Shop, order_id: int, lock: bool = False) -> Order:
     stmt = select(Order).where(Order.id == order_id)
-    if lock:
-        stmt = stmt.with_for_update()
+    if lock:  # always the invoice first, then the order, so two people can't end up waiting for each other
+        live_invoice(ctx.db, order_id, lock=True)
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     o = ctx.db.scalar(stmt)
     if not o:
         raise HTTPException(404, "No such order.")
+    if not ctx.can("orders.view"):  # drivers: only what is on their own routes
+        if not _on_my_route(ctx, o.id):
+            raise HTTPException(404, "This order isn't on your route.")
+        return o
     _allowed_branch(ctx, o.branch_id)
     return o
+
+
+def _not_invoiced(ctx: Shop, o: Order, what: str) -> None:
+    inv = live_invoice(ctx.db, o.id)
+    if inv:
+        raise HTTPException(409, f"This order is on invoice {inv.number}, so {what}. Void the invoice first.")
 
 
 def _event(ctx: Shop, o: Order, frm: str | None, to: str, note: str | None = None) -> None:
@@ -126,7 +146,7 @@ def _price_list(ctx: Shop, customer: Customer, branch_id: int) -> PriceList | No
                                                  PriceList.is_active))
 
 
-def _price(ctx: Shop, body: OrderIn, current_order_id: int | None = None) -> "Priced":
+def _price(ctx: Shop, body: OrderIn, current_order_id: int | None = None, save: bool = False) -> "Priced":
     """Check the order against this shop's records and work out every amount."""
     db = ctx.db
     branch = db.get(Branch, body.branch_id)
@@ -174,7 +194,7 @@ def _price(ctx: Shop, body: OrderIn, current_order_id: int | None = None) -> "Pr
     totals = pricing.compute([x[0] for x in lines], t.currency, **args)
     promo, promo_amount = None, Decimal(0)
     if body.promo_code and body.promo_code.strip():
-        promo, promo_amount = check_promo(ctx, body.promo_code, customer, totals.gross, current_order_id)
+        promo, promo_amount = check_promo(ctx, body.promo_code, customer, totals.gross, current_order_id, lock=save)
     discount = min(money(body.discount or 0, t.currency) + promo_amount, totals.gross)
     if discount:
         totals = pricing.compute([x[0] for x in lines], t.currency, discount=discount, **args)
@@ -202,9 +222,13 @@ def line_rate(ctx: Shop, s: Service, rates: dict[int, Decimal]) -> Decimal:
     return ctx.tenant.tax_rate
 
 
-def check_promo(ctx: Shop, code: str, customer: Customer, gross: Decimal, current_order_id: int | None):
+def check_promo(ctx: Shop, code: str, customer: Customer, gross: Decimal, current_order_id: int | None,
+                lock: bool = False):
     """Check a promo code for this customer and order, and work out what it takes off."""
-    p = ctx.db.scalar(select(PromoCode).where(PromoCode.tenant_id == ctx.tid, PromoCode.code == code.strip().upper()))
+    stmt = select(PromoCode).where(PromoCode.tenant_id == ctx.tid, PromoCode.code == code.strip().upper())
+    if lock:  # hold the code while the order is saved, so its last use can't be given away twice
+        stmt = stmt.with_for_update(key_share=True).execution_options(populate_existing=True)
+    p = ctx.db.scalar(stmt)
     bad = "That promo code isn't valid."
     if not p or not p.is_active:
         raise HTTPException(422, bad)
@@ -366,7 +390,7 @@ class NewOrderIn(OrderIn):
 
 @router.post("/orders")
 def create_order(body: NewOrderIn, request: Request, ctx: Shop = Depends(need("orders.create"))):
-    priced = _price(ctx, body)
+    priced = _price(ctx, body, save=True)
     o = Order(tenant_id=ctx.tid, number=next_number(ctx.db, ctx.tid, "order", ORDER_START), status="received",
               received_at=datetime.now(UTC), track_token=secrets.token_urlsafe(12), created_by=ctx.user.id,
               branch_id=body.branch_id, customer_id=body.customer_id)
@@ -386,7 +410,7 @@ def create_order(body: NewOrderIn, request: Request, ctx: Shop = Depends(need("o
 
 
 @router.get("/orders/{order_id}")
-def get_order(order_id: int, ctx: Shop = Depends(need("orders.view"))):
+def get_order(order_id: int, ctx: Shop = Depends(need("orders.view", "orders.own"))):
     return order_out(ctx, _order(ctx, order_id))
 
 
@@ -396,7 +420,9 @@ def edit_order(order_id: int, body: OrderIn, request: Request, ctx: Shop = Depen
     if o.status in ("completed", "cancelled"):
         raise HTTPException(409, "This order is closed, so it can't be changed.")
     before = num(o.total)
-    priced = _price(ctx, body, o.id)
+    priced = _price(ctx, body, o.id, save=True)
+    if priced.totals.total != o.total or priced.customer.id != o.customer_id:
+        _not_invoiced(ctx, o, "its price or customer can't change")
     if priced.totals.total < o.paid:
         raise HTTPException(409, "The new total is less than what the customer has paid. Refund the difference first.")
     _apply(ctx, o, body, priced)
@@ -404,6 +430,7 @@ def edit_order(order_id: int, body: OrderIn, request: Request, ctx: Shop = Depen
     audit.record(ctx.db, ctx.tid, ctx.user, "update", "order", o.id, f"Order {ticket(ctx, o)} changed",
                  {"total": [before, num(o.total)]} if before != num(o.total) else None, request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, order=o)
     ctx.db.refresh(o)
     return order_out(ctx, o)
 
@@ -477,6 +504,15 @@ def award_points(ctx: Shop, o: Order) -> None:
         o.loyalty_awarded = pts
 
 
+def _close_stops(ctx: Shop, o: Order, status: str) -> None:
+    """A finished or cancelled order has nothing left to deliver, so its open delivery stops close with it."""
+    for p in ctx.db.scalars(select(Pickup).where(Pickup.order_id == o.id, Pickup.kind == "delivery",
+                                                 Pickup.status.not_in(["done", "failed", "cancelled"])).with_for_update()):
+        p.status = status
+        if status == "done":
+            p.completed_at = datetime.now(UTC)
+
+
 class StatusIn(BaseModel):
     status: str
     note: str | None = None
@@ -500,7 +536,12 @@ def set_status(order_id: int, body: StatusIn, request: Request, ctx: Shop = Depe
             raise HTTPException(409, "A completed order can't be cancelled.")
         if o.paid > 0:
             raise HTTPException(409, "Refund the customer's payments before cancelling.")
+        _not_invoiced(ctx, o, "it can't be cancelled")
         reason = clean_text(body.reason, 300, "Reason", True)
+        if o.promo_code_id:
+            ctx.db.execute(update(PromoCode).where(PromoCode.id == o.promo_code_id, PromoCode.uses > 0)
+                           .values(uses=PromoCode.uses - 1))
+        _close_stops(ctx, o, "cancelled")
         o.status, o.cancelled_at, o.cancel_reason = "cancelled", datetime.now(UTC), reason
         _event(ctx, o, old, new, reason)
     else:
@@ -539,11 +580,13 @@ def set_status(order_id: int, body: StatusIn, request: Request, ctx: Shop = Depe
         _event(ctx, o, old, new, note)
         if new == "completed":
             award_points(ctx, o)
+            _close_stops(ctx, o, "done")
         if new in ("ready", "out_for_delivery", "completed"):
             notify.queue_order(ctx.db, ctx.tenant, o, new)
     audit.record(ctx.db, ctx.tid, ctx.user, "status", "order", o.id, f"Order {ticket(ctx, o)}: {old} → {o.status}",
                  request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, order=o)
     ctx.db.refresh(o)
     return order_out(ctx, o)
 
@@ -579,6 +622,7 @@ def _pay(ctx: Shop, o: Order, kind: str, amount: Decimal, method: str, reference
     else:
         raise HTTPException(422, "Payment kind must be payment or refund.")
     if method == "credit":
+        lock_customer(ctx.db, o.customer_id)
         if kind == "payment":
             balance = credit_balance(ctx.db, o.customer_id)
             if amount > balance:
@@ -590,6 +634,9 @@ def _pay(ctx: Shop, o: Order, kind: str, amount: Decimal, method: str, reference
                 method=method, amount=amount, reference=clean_text(reference, 80, "Reference"),
                 note=clean_text(note, 200, "Note"), user_id=ctx.user.id, user_name=ctx.user.name)
     ctx.db.add(p)
+    inv = settle_invoice(ctx.db, o)
+    if inv:
+        p.invoice_id = inv.id
     return p
 
 
@@ -603,12 +650,13 @@ def add_payment(order_id: int, body: PaymentIn, request: Request, ctx: Shop = De
                  f"{'Payment' if body.kind == 'payment' else 'Refund'} of {num(p.amount)} {ctx.tenant.currency} "
                  f"({p.method}) on {ticket(ctx, o)}", request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, order=o)
     ctx.db.refresh(o)
     return order_out(ctx, o)
 
 
 @router.get("/scan")
-def scan(code: str, ctx: Shop = Depends(need("orders.view"))):
+def scan(code: str, ctx: Shop = Depends(need("orders.view", "orders.own"))):
     """Find an order from a scanned tag, ticket number or tracking QR."""
     c = code.strip()
     if "/t/" in c:
@@ -622,7 +670,7 @@ def scan(code: str, ctx: Shop = Depends(need("orders.view"))):
             o = ctx.db.scalar(select(Order).where(Order.number == int(digits[-9:]))) if digits else None
     if not o:
         raise HTTPException(404, f"No order matches “{c}”.")
-    _allowed_branch(ctx, o.branch_id)
+    _order(ctx, o.id)
     return {"id": o.id, "ticket": ticket(ctx, o)}
 
 
@@ -636,7 +684,7 @@ def barcode(code: str, height: int = 50, ctx: Shop = Depends(signed_in)):
 
 
 @router.get("/orders/{order_id}/qr.svg")
-def order_qr(order_id: int, ctx: Shop = Depends(need("orders.view"))):
+def order_qr(order_id: int, ctx: Shop = Depends(need("orders.view", "orders.own"))):
     o = _order(ctx, order_id)
     return Response(qr_svg(track_url(o.track_token)), media_type="image/svg+xml",
                     headers={"Cache-Control": "private, max-age=86400"})

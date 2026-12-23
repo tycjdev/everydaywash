@@ -1,4 +1,5 @@
 import threading
+from datetime import date
 
 from tests.conftest import Client, add_user, branch_id, customer, order, service_id, set_price, signup
 
@@ -88,6 +89,11 @@ def test_staff_cannot_discount_or_override_prices_and_drivers_are_limited(shop):
                                                     "fulfilment": "delivery"})
     assert o["total"] == 90 and o["delivery_address"] == "12 Mango St, Makati"
     driver = add_user(shop, "suds", "driver")
+    day = date.today().isoformat()
+    route = shop.ok("post", "/api/s/suds/routes", json={"branch_id": o["branch_id"], "day": day,
+                                                        "driver_id": driver.ok("get", "/api/s/suds/session")["user"]["id"]})
+    shop.ok("post", "/api/s/suds/pickups", json={"branch_id": o["branch_id"], "customer_id": c["id"], "order_id": o["id"], "day": day,
+                                                 "kind": "delivery", "start": "09:00", "end": "11:00", "route_id": route["id"]})
     url = f"/api/s/suds/orders/{o['id']}/status"
     assert driver.post(url, json={"status": "washing"}).status_code == 403
     shop.ok("post", url, json={"status": "ready"})

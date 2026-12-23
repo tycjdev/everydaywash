@@ -5,7 +5,12 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from foldwell.models import CreditEntry, LoyaltyEntry
+from foldwell.models import CreditEntry, Customer, LoyaltyEntry
+
+
+def lock_customer(db: Session, customer_id: int) -> None:
+    """Make other counters wait until this change to the customer's balance is saved, so it can't be spent twice."""
+    db.execute(select(Customer.id).where(Customer.id == customer_id).with_for_update(key_share=True))
 
 
 def credit_balance(db: Session, customer_id: int) -> Decimal:

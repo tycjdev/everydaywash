@@ -12,7 +12,7 @@ from foldwell import audit, pricing
 from foldwell.auth import Shop, need
 from foldwell.balances import credit_balance, points_balance
 from foldwell.common import clean_text, iso, num
-from foldwell.locale_data import money
+from foldwell.locale_data import money, zone
 from foldwell.models import (
     CustomerPackage,
     Invoice,
@@ -28,6 +28,7 @@ from foldwell.models import (
     PaymentLink,
     Review,
 )
+from foldwell.online_payments import close_stale_links, create_order_link
 from foldwell.routes import orders as O
 from foldwell.routes.customers import next_number
 from foldwell.routes.shop import MAX_PHOTO, image_type
@@ -112,7 +113,7 @@ async def add_photo(order_id: int, request: Request, ctx: Shop = Depends(need("o
 
 
 @router.get("/order-photos/{photo_id}")
-def get_photo(photo_id: int, ctx: Shop = Depends(need("orders.view"))):
+def get_photo(photo_id: int, ctx: Shop = Depends(need("orders.view", "orders.own"))):
     p = ctx.db.get(OrderPhoto, photo_id)
     if not p:
         raise HTTPException(404, "No such photo.")
@@ -160,6 +161,7 @@ def split(order_id: int, body: SplitIn, request: Request, ctx: Shop = Depends(ne
     o = O._order(ctx, order_id, lock=True)
     if o.status in ("completed", "cancelled"):
         raise HTTPException(409, "This order is closed, so it can't be split.")
+    O._not_invoiced(ctx, o, "it can't be split")
     moving = [ln for ln in o.lines if ln.id in set(body.line_ids)]
     if not moving or len(moving) == len(o.lines):
         raise HTTPException(422, "Pick some of the order's lines to move, but not all of them.")
@@ -193,6 +195,7 @@ def split(order_id: int, body: SplitIn, request: Request, ctx: Shop = Depends(ne
     audit.record(ctx.db, ctx.tid, ctx.user, "update", "order", o.id, f"Order {O.ticket(ctx, o)} split into {O.ticket(ctx, new)}",
                  request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, order=o)
     ctx.db.refresh(new)
     return O.order_out(ctx, new)
 
@@ -206,7 +209,7 @@ class SendOutIn(BaseModel):
 
 
 @router.post("/orders/{order_id}/send-out")
-def send_out(order_id: int, body: SendOutIn, request: Request, ctx: Shop = Depends(need("orders.status"))):
+def send_out(order_id: int, body: SendOutIn, request: Request, ctx: Shop = Depends(need("orders.edit"))):
     o = O._order(ctx, order_id, lock=True)
     p = ctx.db.get(Partner, body.partner_id)
     if not p or not p.is_active:
@@ -222,7 +225,7 @@ def send_out(order_id: int, body: SendOutIn, request: Request, ctx: Shop = Depen
 
 
 @router.post("/orders/{order_id}/back")
-def back_in(order_id: int, request: Request, ctx: Shop = Depends(need("orders.status"))):
+def back_in(order_id: int, request: Request, ctx: Shop = Depends(need("orders.edit"))):
     o = O._order(ctx, order_id, lock=True)
     if not o.sent_out_at or o.returned_at:
         raise HTTPException(409, "This order isn't out with a partner.")
@@ -250,7 +253,7 @@ def use_package(order_id: int, body: UsePackageIn, request: Request, ctx: Shop =
     if not cp or cp.customer_id != o.customer_id:
         raise HTTPException(422, "Pick one of this customer's packages.")
     pkg = ctx.db.get(Package, cp.package_id)
-    today = datetime.now(UTC).date()
+    today = datetime.now(zone(ctx.tenant.timezone)).date()
     if cp.expires_on and cp.expires_on < today:
         raise HTTPException(409, "That package has expired.")
     if not pkg.quota_unit or not cp.remaining_qty or cp.remaining_qty <= 0:
@@ -275,6 +278,7 @@ def use_package(order_id: int, body: UsePackageIn, request: Request, ctx: Shop =
     audit.record(ctx.db, ctx.tid, ctx.user, "payment", "order", o.id,
                  f"{num(covered)} {pkg.quota_unit} of {pkg.name} used on {O.ticket(ctx, o)} ({num(p.amount)})", request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, order=o)
     ctx.db.refresh(o)
     return O.order_out(ctx, o)
 
@@ -290,7 +294,7 @@ def reverse_package(order_id: int, payment_id: int, request: Request, ctx: Shop 
                                                           Payment.kind == "refund", Payment.reference == pay.reference)):
         raise HTTPException(409, "That package payment was already given back.")
     _, cp_id, qty = pay.reference.split(":")
-    cp = ctx.db.get(CustomerPackage, int(cp_id))
+    cp = ctx.db.scalar(select(CustomerPackage).where(CustomerPackage.id == int(cp_id)).with_for_update())
     if cp:
         cp.remaining_qty = (cp.remaining_qty or 0) + Decimal(qty)
     O._pay(ctx, o, "refund", pay.amount, "package", pay.reference, "Given back to the package", internal=True)
@@ -306,11 +310,10 @@ def reverse_package(order_id: int, payment_id: int, request: Request, ctx: Shop 
 
 @router.post("/orders/{order_id}/payment-link")
 def payment_link(order_id: int, request: Request, ctx: Shop = Depends(need("payments.take"))):
-    from foldwell.online_payments import create_order_link
-
     o = O._order(ctx, order_id, lock=True)
     link = create_order_link(ctx.db, ctx.tenant, o)
     audit.record(ctx.db, ctx.tid, ctx.user, "create", "payment_link", link.id,
                  f"Online payment link for {O.ticket(ctx, o)}: {num(link.amount)} {link.currency}", request=request)
     ctx.db.commit()
+    close_stale_links(ctx.db, ctx.tenant, order=o)
     return {"url": link.url, "amount": num(link.amount)}
