@@ -99,6 +99,6 @@ footer.site { color: var(--ink-3); font-size: 12.5px; text-align: center; paddin
 .signup .slugrow span { padding: 7px 4px 7px 10px; color: var(--ink-3); white-space: nowrap; font-size: 13px; }
 .signup .slugrow input { border: 0; padding-left: 2px; }
 .signup .slugrow input:focus { outline: none; }
-.hero-note { background: var(--brand); color: #fff; border-radius: 14px; padding: 26px 28px; margin-bottom: 18px; }
+.hero-note { background: linear-gradient(100deg, var(--aqua), #d3f3dd); color: var(--ink); border-radius: 14px; padding: 26px 28px; margin-bottom: 18px; }
 .hero-note h1 { font-size: 24px; }
-.hero-note p { margin: 6px 0 0; color: #f6dfe9; }
+.hero-note p { margin: 6px 0 0; color: var(--ink-2); }

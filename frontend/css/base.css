@@ -1,5 +1,5 @@
 /* EverydayWash: shared styles for the public site and the shop app.
-   EverydayWash's own colour is mulberry with a sunrise apricot. Inside a shop, --accent is that shop's colour, so the
+   EverydayWash's own colours are water and leaf: light aqua, mint and a deep teal. Inside a shop, --accent is that shop's colour, so the
    frame around it stays white and quiet. --brand never changes. */
 @font-face { font-family: Poppins; font-weight: 500; font-display: swap; src: url(../fonts/poppins-500.woff2) format("woff2"); }
 @font-face { font-family: Poppins; font-weight: 600; font-display: swap; src: url(../fonts/poppins-600.woff2) format("woff2"); }
@@ -13,18 +13,19 @@
 @font-face { font-family: "Plex Mono"; font-weight: 500; font-display: swap; src: url(../fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
 
 :root {
-  --brand: #7d2450;
-  --brand-2: #64193e;
-  --sun: #ffc48a;
-  --bg: #f8f5f6;
+  --brand: #0b7285;
+  --brand-2: #095a69;
+  --aqua: #c9edf2;  /* light panels; dark text only */
+  --leaf: #5dbb7d;
+  --bg: #f3f9fa;
   --panel: #ffffff;
-  --tint: #fbf8f9;
-  --ink: #2a1c25;
-  --ink-2: #5a4a54;
-  --ink-3: #7a6a74;
-  --line: #e9e1e5;
-  --line-2: #f2ecef;
-  --control: #d5c9cf;
+  --tint: #f6fbfb;
+  --ink: #12303a;
+  --ink-2: #3f5a64;
+  --ink-3: #5b747d;
+  --line: #d9e8eb;
+  --line-2: #e8f2f4;
+  --control: #b9ced3;
   --accent: var(--brand);
   --accent-ink: #ffffff;
   --accent-soft: color-mix(in srgb, var(--accent) 9%, #fff);
@@ -35,8 +36,8 @@
   --bad: #b3261e;
   --bad-soft: #fbe6e4;
   --radius: 10px;
-  --shadow: 0 1px 2px rgba(58, 22, 42, .05);
-  --lift: 0 16px 48px rgba(58, 22, 42, .22);
+  --shadow: 0 1px 2px rgba(10, 60, 72, .05);
+  --lift: 0 16px 48px rgba(10, 60, 72, .22);
   --mono: "Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans: "Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --head: Poppins, "Plex Sans", system-ui, sans-serif;
@@ -180,7 +181,7 @@ button svg, .btn svg { width: 15px; height: 15px; }
 .alert { padding: 10px 14px; border-radius: 6px; border: 1px solid; font-size: 13.5px; }
 .alert.bad { background: var(--bad-soft); border-color: #f0c2bd; color: #8a1d17; }
 .alert.warn { background: var(--warn-soft); border-color: #f1d6a5; color: #6f4600; }
-.alert.info { background: #fff6ec; border-color: #f7d9b8; color: #6b4115; }
+.alert.info { background: #e9f8ef; border-color: #bfe5cc; color: #1d5a37; }
 .alert.ok { background: var(--ok-soft); border-color: #bfe3cf; color: #165c39; }
 
 /* ---------- lines editor ---------- */
@@ -189,7 +190,7 @@ table.lines th { padding: 7px 8px; }
 table.lines input, table.lines select { padding: 6px 8px; }
 table.lines .del { color: var(--ink-3); }
 .picker { position: relative; }
-.picker .menu { position: absolute; left: 0; right: 0; top: calc(100% + 2px); background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(58,22,42,.14); max-height: 280px; overflow-y: auto; z-index: 30; min-width: 320px; }
+.picker .menu { position: absolute; left: 0; right: 0; top: calc(100% + 2px); background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(10,60,72,.14); max-height: 280px; overflow-y: auto; z-index: 30; min-width: 320px; }
 .picker .menu div { padding: 7px 10px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
 .picker .menu div.on, .picker .menu div:hover { background: var(--accent-soft); }
 .picker .menu .sku { font-family: var(--mono); font-size: 12px; font-weight: 600; }
@@ -201,7 +202,7 @@ table.lines .del { color: var(--ink-3); }
 .toast-host { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 1400; }
 .toast { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.2); max-width: 420px; font-size: 13.5px; }
 .toast.bad { background: #8a1d17; }
-.modal-back { position: fixed; inset: 0; background: rgba(58, 22, 42, .45); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 16px; z-index: 1300; overflow-y: auto; } /* above the map, whose layers go up to 1000 */
+.modal-back { position: fixed; inset: 0; background: rgba(10, 60, 72, .45); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 16px; z-index: 1300; overflow-y: auto; } /* above the map, whose layers go up to 1000 */
 .modal { background: #fff; border-radius: 10px; width: min(560px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
 .modal.wide { width: min(860px, 100%); }
 .modal .hd { padding: 16px 20px 6px; display: flex; align-items: center; }
@@ -212,10 +213,10 @@ table.lines .del { color: var(--ink-3); }
 
 /* ---------- sign-in ---------- */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #fff; }
-.auth .art { background: var(--brand); position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 48px; color: #fff; }
+.auth .art { background: linear-gradient(170deg, var(--aqua) 30%, #d3f3dd); position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 48px; color: var(--ink); }
 .auth .art > svg { position: absolute; left: 50%; top: 42%; width: min(74%, 62vh); transform: translate(-50%, -50%); }
 .auth .art h2 { position: relative; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.18; letter-spacing: -.02em; max-width: 12em; text-wrap: balance; }
-.auth .art p { position: relative; margin: 12px 0 0; font-size: 15.5px; max-width: 34em; color: #f6dfe9; }
+.auth .art p { position: relative; margin: 12px 0 0; font-size: 15.5px; max-width: 34em; color: var(--ink-2); }
 .auth .box { width: min(400px, 100%); margin: auto; padding: 32px 24px; }
 .auth .brand { color: var(--ink); padding: 0 0 24px; font-size: 19px; }
 .auth .brand svg { width: 42px; height: 42px; }
@@ -284,11 +285,11 @@ table.hours tr.today th, table.hours tr.today td { font-weight: 700; color: var(
 
 /* reviews (public page and shop app) */
 .stars { color: #f59e0b; letter-spacing: 1px; }
-.stars .off { color: #ddd2d8; }
+.stars .off { color: #c9dade; }
 .reply { background: var(--line-2); border-radius: 6px; padding: 6px 10px; font-size: 13.5px; }
 .review { display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line-2); }
 .star-pick { display: flex; gap: 4px; }
-.star-pick .star { font-size: 26px; line-height: 1; padding: 2px 6px; color: #ddd2d8; background: #fff; }
+.star-pick .star { font-size: 26px; line-height: 1; padding: 2px 6px; color: #c9dade; background: #fff; }
 .star-pick .star.on { color: #f59e0b; border-color: #f59e0b; }
 
 /* ---------- small helpers ---------- */
@@ -300,7 +301,7 @@ table.hours tr.today th, table.hours tr.today td { font-weight: 700; color: var(
   .app { display: block; }
   .app .side { position: fixed; left: 0; top: 0; bottom: 0; height: auto; width: min(300px, 84vw); z-index: 1200; transform: translateX(-100%); visibility: hidden; transition: transform .2s ease-out, visibility 0s .2s; }
   .app.menu-open .side { transform: none; visibility: visible; transition: transform .2s ease-out; box-shadow: var(--lift); }
-  .app.menu-open .scrim { display: block; position: fixed; inset: 0; background: rgba(42, 28, 37, .5); z-index: 1100; }
+  .app.menu-open .scrim { display: block; position: fixed; inset: 0; background: rgba(12, 44, 54, .5); z-index: 1100; }
   .nav a { padding: 11px 10px; font-size: 15px; }
   .nav svg { width: 19px; height: 19px; }
   .side .me { font-size: 14px; line-height: 1.9; }

@@ -18,7 +18,7 @@
 table.lines td { padding: 6px 8px; vertical-align: middle; }
 table.lines input.qty { width: 84px; }
 .cust-chip { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; }
-.picker .geo-results { position: absolute; left: 0; right: 0; z-index: 20; box-shadow: 0 8px 24px rgba(58,22,42,.14); }
+.picker .geo-results { position: absolute; left: 0; right: 0; z-index: 20; box-shadow: 0 8px 24px rgba(10,60,72,.14); }
 .picker .geo-results button.on { background: var(--accent-soft); }
 .totals { display: flex; flex-direction: column; gap: 4px; }
 .totals .trow { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }

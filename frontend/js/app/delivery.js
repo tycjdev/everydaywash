@@ -92,9 +92,9 @@ async function drawMap(el, route, stops) {
   if (!pts.length) return;
   const map = baseMap(el, cfg, { center: [pts[0].lat, pts[0].lng], zoom: 13, scrollWheelZoom: false });
   const ll = pts.map((p) => [p.lat, p.lng]);
-  pts.forEach((p, i) => L.marker([p.lat, p.lng], { icon: pinIcon(p.kind === 'pickup' ? '#7d2450' : '#c2410c', { label: String(p.sequence || i + 1) }) })
+  pts.forEach((p, i) => L.marker([p.lat, p.lng], { icon: pinIcon(p.kind === 'pickup' ? '#0b7285' : '#c2410c', { label: String(p.sequence || i + 1) }) })
     .addTo(map).bindPopup(`${p.customer.name}<br>${win(p)}`));
-  if (ll.length > 1) { L.polyline(ll, { color: '#7d2450', weight: 3, opacity: 0.6 }).addTo(map); map.fitBounds(ll, { padding: [24, 24] }); }
+  if (ll.length > 1) { L.polyline(ll, { color: '#0b7285', weight: 3, opacity: 0.6 }).addTo(map); map.fitBounds(ll, { padding: [24, 24] }); }
 }
 
 export async function pickupForm(dayValue, preset = {}) {

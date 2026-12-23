@@ -72,7 +72,7 @@ def week(o, c, sat=None, sun=None):
 # slug, name, country, currency, locale, tz, unit, tax name, rate, incl, colour, photo set, prices, branches
 SHOPS = [
     dict(slug="tycjdev", name="TYCJdev Laundry", country="US", currency="USD", locale="en-US",
-         tz="America/Los_Angeles", unit="lb", tax=("Sales tax", D("10.35"), False), color="#7d2450", photos=1, prefix="TY-",
+         tz="America/Los_Angeles", unit="lb", tax=("Sales tax", D("10.35"), False), color="#0b7285", photos=1, prefix="TY-",
          prices={"WF": D("2.00"), "WFX": D("2.75"), "DEL": D("3.75"), "DC-SH": D("4.50"), "DC-TR": D("8.50"),
                  "DC-SU": D("18.00"), "DC-DR": D("14.00"), "IR": D("3.00"), "BD-CO": D("32.00"), "BD-SH": D("14.00"),
                  "SHOE": D("20.00"), "SS-W": D("5.00"), "SS-D": D("3.50"), "AO-SOFT": D("1.50"), "AO-STAIN": D("2.50"),

@@ -60,7 +60,7 @@ def slugify(text: str) -> str:
 def clean_color(v: str | None) -> str:
     v = (v or "").strip()
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", v):
-        raise HTTPException(422, "Brand colour must look like #7d2450.")
+        raise HTTPException(422, "Brand colour must look like #0b7285.")
     return v.lower()
 
 

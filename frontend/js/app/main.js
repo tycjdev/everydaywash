@@ -145,8 +145,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && shell?.classList.contains('menu-open')) { openMenu(false); shell.querySelector('.top .menu').focus(); }
 });
 
-// The logo, drawn large, beside the sign-in form: the sun coming up behind the water in a washer door.
-const ART = '<svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><clipPath id="door"><circle cx="300" cy="300" r="196"/></clipPath></defs><circle cx="300" cy="300" r="244" fill="none" stroke="#fff" stroke-width="44"/><g clip-path="url(#door)"><circle cx="300" cy="262" r="104" fill="#ffc48a"/><path d="M60 344c60-44 120-44 180 0s120 44 180 0 120-44 180 0v256H60z" fill="#fff"/><path d="M0 404c60-40 120-40 180 0s120 40 180 0 120-40 180 0 60 20 60 20v176H0z" fill="#f0dfe7"/></g></svg>';
+// The logo, drawn large, beside the sign-in form: a leaf growing out of the water in a washer door.
+const ART = '<svg viewBox="0 0 600 600" aria-hidden="true"><defs><clipPath id="door"><circle cx="300" cy="300" r="205"/></clipPath></defs><circle cx="300" cy="300" r="244" fill="#fff" stroke="#0b7285" stroke-width="40"/><path d="M300 118c86 58 90 164 0 252c-90-88-86-194 0-252z" fill="#5dbb7d"/><path d="M300 176v170" stroke="#e6f7ec" stroke-width="7" stroke-linecap="round"/><g clip-path="url(#door)"><path d="M60 330c60-44 120-44 180 0s120 44 180 0 120-44 180 0v256H60z" fill="#7fd0dc"/><path d="M0 396c60-40 120-40 180 0s120 40 180 0 120-40 180 0 60 20 60 20v184H0z" fill="#0b7285"/></g></svg>';
 
 function authShell(...kids) {
   return h('div', { class: 'auth' },

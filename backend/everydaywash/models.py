@@ -117,7 +117,7 @@ class Tenant(Stamps, Base):
     contact_phone: Mapped[str | None] = mapped_column(String(20))
     website: Mapped[str | None] = mapped_column(String(200))
     show_prices_public: Mapped[bool] = mapped_column(Boolean, default=True)
-    brand_color: Mapped[str] = mapped_column(String(7), default="#7d2450")
+    brand_color: Mapped[str] = mapped_column(String(7), default="#0b7285")
     signup_ip: Mapped[str | None] = mapped_column(String(45))
     custom_domain: Mapped[str | None] = mapped_column(String(253), unique=True)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
