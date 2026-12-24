@@ -158,11 +158,12 @@ export async function show() {
     steps[at].enter?.();
   }
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    busy(next, async () => {
+    const was = at;
+    await busy(next, async () => {
       steps[at].check?.();
-      if (at < steps.length - 1) { at += 1; render(); return; }
+      if (at < steps.length - 1) { at += 1; return; }
       const pin = picker.value();
       const r = await api.post('/signup', {
         shop_name: name.value, slug: slug.value, country: country.value, currency: currency.value, timezone: tz.value,
@@ -175,6 +176,7 @@ export async function show() {
       });
       location.href = r.app_url + '#/?welcome=1';
     }, err);
+    if (at !== was) render(); // after busy(), which puts the old button label back
   });
 
   layout(token, 'signup', h('div', { class: 'page narrow' },
