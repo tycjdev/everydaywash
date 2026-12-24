@@ -59,6 +59,7 @@ export async function show() {
     };
     locale.replaceChildren(...opts.map((l) => h('option', { value: l }, label(l))));
     unit.value = LB_COUNTRIES.has(c.code) ? 'lb' : 'kg';
+    incl.value = String(!['US', 'CA'].includes(c.code)); // there, tax is added at the till
     taxName.value = { PH: 'VAT', GB: 'VAT', AU: 'GST', NZ: 'GST', IN: 'GST', CA: 'Sales tax', US: 'Sales tax', DE: 'MwSt.', JP: '消費税' }[c.code] || 'Tax';
   };
   country.addEventListener('change', fillCountry);
