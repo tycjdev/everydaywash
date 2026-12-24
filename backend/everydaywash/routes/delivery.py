@@ -7,7 +7,7 @@ from datetime import time as dtime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from everydaywash import audit, notify
@@ -363,7 +363,9 @@ def optimize(route_id: int, request: Request, ctx: Shop = Depends(need("deliveri
         here = (nxt.lat, nxt.lng)
     total = 0.0
     prev = (b.lat, b.lng) if b.lat is not None else None
-    for i, s in enumerate(order + unplaced, start=1):
+    # stops already done keep their numbers, the rest follow on
+    done = ctx.db.scalar(select(func.max(Pickup.sequence)).where(Pickup.route_id == r.id, Pickup.status.not_in(["scheduled", "en_route"]))) or 0
+    for i, s in enumerate(order + unplaced, start=done + 1):
         s.sequence = i
         if prev and s.lat is not None:
             total += _km(prev, (s.lat, s.lng))
