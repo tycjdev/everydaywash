@@ -9,7 +9,7 @@ pickups, read reviews and track their orders.
 
 ![The public map with three laundromats near the customer](docs/img/map.jpg)
 
-**New here?** [Watch the setup guide](https://youtu.be/f0P8OHa0KwE) or [read it](https://tycj.dev/blog/everydaywash-laundromat-app-guide/).
+**New here?** [Watch the setup guide](https://youtu.be/ir6g0fN0x-Q) or [read it](https://tycj.dev/blog/everydaywash-laundromat-app-guide/).
 
 | | |
 | --- | --- |
