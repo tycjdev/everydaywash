@@ -56,7 +56,7 @@ export async function board(_p, el, query) {
         stops.length ? stops.map((p) => stopRow(p, true)) : h('div', { class: 'muted' }, 'No stops yet. Put stops on this route with the route menu next to each one.'),
         stops.some((p) => p.lat != null) ? mapEl : null),
       driver, h('button', { class: 'small', onclick: async () => {
-        try { const x = await api.post(`/routes/${r.id}/optimize`); toast(`Put in order: ${x.stops} stops, about ${app.f.num(x.km, 1)} km.`); reload(); } catch (e) { toast(e.message, true); }
+        try { const x = await api.post(`/routes/${r.id}/optimize`); toast(`Put in order: ${x.stops} stops, about ${app.shop.weight_unit === 'lb' ? `${app.f.num(x.km / 1.609344, 1)} miles` : `${app.f.num(x.km, 1)} km`}.`); reload(); } catch (e) { toast(e.message, true); }
       } }, 'Best order'));
     });
     clear(body, requests,
