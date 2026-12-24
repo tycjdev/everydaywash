@@ -1,4 +1,4 @@
-# EverydayWash
+# <img src="frontend/favicon.svg" width="36" alt=""> EverydayWash
 
 EverydayWash is a platform for laundry shops. Any laundromat, wash-and-fold or dry cleaner, in any country, signs
 up and gets its own private account to run the shop: customers, services and prices, orders with printed
@@ -6,6 +6,12 @@ tickets and bag tags, a status board, payments, pickups and deliveries with driv
 supplies, invoices for business customers, packages and loyalty, customer texts and emails, reports and staff
 hours. The main site is a public map of every approved laundromat, with a page per shop where customers book
 pickups, read reviews and track their orders.
+
+![The public map with three laundromats near the customer](docs/img/map.jpg)
+
+| | |
+| --- | --- |
+| ![The status board: received, washing, drying, folding](docs/img/board.jpg) | ![A driver's morning route with numbered stops](docs/img/route.jpg) |
 
 [docs/features.md](docs/features.md) compares EverydayWash with established laundry software (CleanCloud, Curbside
 Laundries, Starchup, Enhance POS, SMRT, Laundroworks) feature by feature, and says plainly the two things it
@@ -16,6 +22,7 @@ doesn't do: card terminals and coin-op machine payment systems.
 You need Docker with Compose.
 
 ```sh
+git clone https://github.com/tycjdev/everydaywash.git && cd everydaywash
 cp .env.example .env        # then set EVERYDAYWASH_DB_PASSWORD and the platform admin
 docker compose up -d --build
 ```

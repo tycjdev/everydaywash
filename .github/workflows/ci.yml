@@ -23,7 +23,7 @@ jobs:
           cd backend
           export EVERYDAYWASH_DATABASE_URL=postgresql+psycopg://everydaywash:everydaywash@localhost:5432/everydaywash_test
           alembic downgrade base && alembic upgrade head && python -m everydaywash.demo
-          EVERYDAYWASH_STATIC_DIR=../frontend EVERYDAYWASH_SMTP_URL=log:// EVERYDAYWASH_SMS_PROVIDER=log uvicorn everydaywash.main:app --port 8080 &
+          EVERYDAYWASH_STATIC_DIR=../frontend EVERYDAYWASH_SMTP_URL=log:// EVERYDAYWASH_SMS_PROVIDER=log EVERYDAYWASH_BILLING=test uvicorn everydaywash.main:app --port 8080 &
           sleep 3
           cd ../tests-e2e && npm install jsdom@26 esbuild
           npx esbuild ../frontend/js/public/main.js --bundle --format=iife --outfile=public.bundle.js
