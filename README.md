@@ -8,8 +8,8 @@ hours. The main site is a public map of every approved laundromat, with a page p
 pickups, read reviews and track their orders.
 
 [docs/features.md](docs/features.md) compares EverydayWash with established laundry software (CleanCloud, Curbside
-Laundries, Starchup, Enhance POS, SMRT, Laundroworks) feature by feature, and says plainly the three things it
-doesn't do: card terminals, coin-op machine payment systems, and charging shops for their plan automatically.
+Laundries, Starchup, Enhance POS, SMRT, Laundroworks) feature by feature, and says plainly the two things it
+doesn't do: card terminals and coin-op machine payment systems.
 
 ## Run it (one command)
 
@@ -297,5 +297,7 @@ docs/features.md         Feature checklist against industry software
 ```
 
 ## Licence
+
+EverydayWash is free to use and change under the [MIT licence](LICENSE).
 
 Leaflet is BSD-2-Clause (see `frontend/vendor/leaflet/LICENSE`). Map data © OpenStreetMap contributors.

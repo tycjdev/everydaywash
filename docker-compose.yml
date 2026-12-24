@@ -28,7 +28,7 @@ services:
     environment:
       EVERYDAYWASH_DATABASE_URL: postgresql+psycopg://everydaywash:${EVERYDAYWASH_DB_PASSWORD}@db:5432/everydaywash
     ports:
-      - "${EVERYDAYWASH_PORT:-8080}:8080"
+      - "${EVERYDAYWASH_BIND:-127.0.0.1}:${EVERYDAYWASH_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -40,6 +40,7 @@ services:
 
   # Sends customer texts and emails, reminders for orders left waiting, and repeating pickups.
   worker:
+    build: .
     image: everydaywash:local
     restart: unless-stopped
     env_file: .env
