@@ -9,6 +9,8 @@ pickups, read reviews and track their orders.
 
 ![The public map with three laundromats near the customer](docs/img/map.jpg)
 
+**New here?** [Watch the setup guide](https://youtu.be/f0P8OHa0KwE) or [read it](https://tycj.dev/blog/everydaywash-laundromat-app-guide/).
+
 | | |
 | --- | --- |
 | ![The status board: received, washing, drying, folding](docs/img/board.jpg) | ![A driver's morning route with numbered stops](docs/img/route.jpg) |
