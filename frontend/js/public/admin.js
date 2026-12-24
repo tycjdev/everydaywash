@@ -38,7 +38,7 @@ async function plans(body) {
     card(null, table([
       { label: 'Plan', render: (p) => h('b', p.name, p.is_default ? h('span', { class: 'badge info', style: { marginLeft: '6px' } }, 'Default') : null) },
       { label: 'Price', render: money },
-      { label: 'Limits', render: (p) => `${p.max_branches ?? 'any'} branches · ${p.max_staff ?? 'any'} staff` },
+      { label: 'Limits', render: (p) => `${p.max_branches ?? 'Any'} ${p.max_branches === 1 ? 'branch' : 'branches'} · ${p.max_staff ?? 'any'} staff` },
       { label: 'Online payment', render: (p) => (!Number(p.price) ? '' : p.paddle_price_id ? badge('Ready', 'ok') : badge('No Paddle price', '')) },
       { label: 'Trial', render: (p) => (p.trial_days ? `${p.trial_days} days` : 'None') },
       { label: 'Shops', num: true, render: (p) => String(p.shops) },

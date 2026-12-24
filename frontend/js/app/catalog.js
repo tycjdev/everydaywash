@@ -40,6 +40,11 @@ function serviceModal(cat, s, done) {
   const category = select(cat.categories.map((c) => ({ value: c.id, label: c.name })), s.category_id);
   const code = h('input', { value: s.code || '', maxlength: 20, class: 'mono' });
   const name = h('input', { value: s.name || '', maxlength: 120 });
+  if (!s.id) { // suggest a code from the name until someone types their own
+    let own = false;
+    code.addEventListener('input', () => { own = true; });
+    name.addEventListener('input', () => { if (!own) code.value = name.value.normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); });
+  }
   const desc = h('input', { value: s.description || '', maxlength: 500 });
   const unit = select(cat.units.map((u) => ({ value: u, label: u === 'item' ? 'per item' : `per ${UNIT_LABEL[u]}` })), s.unit || app.shop.weight_unit);
   const price = h('input', { type: 'number', min: 0, step: 1 / 10 ** app.f.digits, value: s.price ?? '' });

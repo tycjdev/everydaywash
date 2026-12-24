@@ -5,7 +5,7 @@ body.public { background: var(--bg); }
 .site-top .brand small { color: var(--ink-3); }
 .site-top nav { display: flex; gap: 4px; margin-left: auto; align-items: center; flex-wrap: wrap; }
 .site-top nav a { color: var(--ink-2); font-weight: 500; padding: 6px 10px; border-radius: 6px; }
-.site-top nav a:hover, .site-top nav a.on { background: var(--line-2); text-decoration: none; color: var(--ink); }
+.site-top nav a:not(.primary):hover, .site-top nav a.on:not(.primary) { background: var(--line-2); text-decoration: none; color: var(--ink); }
 .site-top nav .btn { margin-left: 6px; }
 .page { max-width: 1120px; margin: 0 auto; padding: 24px 22px 60px; }
 .page.narrow { max-width: 720px; }
@@ -49,7 +49,7 @@ footer.site { color: var(--ink-3); font-size: 12.5px; text-align: center; paddin
   .site-top .brand small { display: none; }
   .site-top nav { margin: 0 -14px; padding: 0 10px; width: calc(100% + 28px); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; }
   .site-top nav a { padding: 11px 9px; border-radius: 0; white-space: nowrap; }
-  .site-top nav a:hover, .site-top nav a.on { background: none; box-shadow: inset 0 -2px 0 var(--brand); }
+  .site-top nav a:not(.primary):hover, .site-top nav a.on:not(.primary) { background: none; box-shadow: inset 0 -2px 0 var(--brand); }
   .site-top nav a.btn { position: absolute; right: 14px; top: 12px; padding: 0 12px; border-radius: 8px; color: #fff; }
   .site-top nav a.btn:hover { background: var(--brand-2); }
   .explore .toggles label { min-height: 28px; }
